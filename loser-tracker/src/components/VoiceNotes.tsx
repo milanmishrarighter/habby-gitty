@@ -1,7 +1,9 @@
 import React from "react";
 import Waveform from "./Waveform";
 import ConfirmDialog from "./ConfirmDialog";
-import { Recording, deleteRecording, recordingsFor, saveRecording } from "../lib/recordings";
+import { Recording, deleteRecording, importWidgetNotes, recordingsFor, saveRecording } from "../lib/recordings";
+import { App as NativeApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { useRecorder } from "../lib/useRecorder";
 import { pretty } from "../lib/dates";
 
@@ -34,6 +36,15 @@ const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify })
     recordingsFor(date).then(setNotes).catch(err => notify(`Couldn't load notes: ${err}`, "error"));
   }, [date, notify]);
   React.useEffect(reload, [reload]);
+
+  // Pull in notes recorded from the widget: on open and whenever the app comes back.
+  React.useEffect(() => {
+    const pull = () => importWidgetNotes().then(count => { if (count > 0) reload(); }).catch(() => undefined);
+    pull();
+    if (!Capacitor.isNativePlatform()) return;
+    const handle = NativeApp.addListener("appStateChange", state => { if (state.isActive) pull(); });
+    return () => { handle.then(h => h.remove()); };
+  }, [reload]);
 
   const stopPlayback = () => {
     audioRef.current?.pause();

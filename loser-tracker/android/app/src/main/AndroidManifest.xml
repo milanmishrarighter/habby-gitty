@@ -32,12 +32,22 @@
 
         </activity>
 
+        <!-- Records straight from the widget, without bringing up the app. -->
+        <activity
+            android:name=".RecordActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=".record"
+            android:theme="@style/RecordPanel" />
+
         <receiver
             android:name=".RecordWidgetProvider"
             android:exported="false"
             android:label="@string/widget_record_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

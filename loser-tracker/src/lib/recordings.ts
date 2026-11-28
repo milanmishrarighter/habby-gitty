@@ -50,3 +50,48 @@ export const recordingCounts = async (): Promise<Record<string, number>> => {
 
 export const saveRecording = (recording: Recording) => run("readwrite", store => store.put(recording));
 export const deleteRecording = (id: string) => run("readwrite", store => store.delete(id));
+
+/**
+ * Notes recorded from the home-screen widget are written by Android to
+ * files/voice-notes/ (an audio file plus a .json). This moves them into the
+ * app's own list and removes the files. Returns how many were brought in.
+ */
+export const importWidgetNotes = async (): Promise<number> => {
+  const { Capacitor } = await import("@capacitor/core");
+  if (!Capacitor.isNativePlatform()) return 0;
+  const { Filesystem, Directory, Encoding } = await import("@capacitor/filesystem");
+
+  let names: string[];
+  try {
+    const { files } = await Filesystem.readdir({ path: "voice-notes", directory: Directory.Data });
+    names = files.map(f => f.name);
+  } catch {
+    return 0; // No widget notes yet.
+  }
+
+  let imported = 0;
+  for (const name of names.filter(n => n.endsWith(".json"))) {
+    try {
+      const meta = JSON.parse(String((await Filesystem.readFile({
+        path: `voice-notes/${name}`, directory: Directory.Data, encoding: Encoding.UTF8,
+      })).data));
+      const { data } = await Filesystem.readFile({ path: `voice-notes/${meta.file}`, directory: Directory.Data });
+      const bytes = Uint8Array.from(atob(String(data)), c => c.charCodeAt(0));
+      await saveRecording({
+        id: meta.id,
+        date: meta.date,
+        createdAt: meta.createdAt,
+        durationMs: Number(meta.durationMs) || 0,
+        peaks: Array.isArray(meta.peaks) ? meta.peaks : [],
+        mimeType: meta.mimeType || "audio/mp4",
+        audio: new Blob([bytes], { type: meta.mimeType || "audio/mp4" }),
+      });
+      await Filesystem.deleteFile({ path: `voice-notes/${meta.file}`, directory: Directory.Data });
+      await Filesystem.deleteFile({ path: `voice-notes/${name}`, directory: Directory.Data });
+      imported += 1;
+    } catch (err) {
+      console.error(`Couldn't import widget note ${name}:`, err);
+    }
+  }
+  return imported;
+};
