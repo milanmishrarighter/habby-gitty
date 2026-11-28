@@ -4,4 +4,6 @@
     <string name="title_activity_main">Loser Tracker</string>
     <string name="package_name">com.milan.losertracker</string>
     <string name="custom_url_scheme">com.milan.losertracker</string>
+    <string name="widget_record_label">Record a voice note</string>
+    <string name="widget_record_description">Tap to record what you ate</string>
 </resources>

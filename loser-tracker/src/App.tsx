@@ -38,6 +38,22 @@ const App: React.FC = () => {
   const [date, setDate] = React.useState(todayIso());
   const { toasts, show } = useToasts();
   const keyboardHeight = useKeyboard();
+  const [recordToken, setRecordToken] = React.useState(0);
+
+  // The home-screen widget opens losertracker://record: go to today and record.
+  React.useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const handleUrl = (url?: string) => {
+      if (!url?.startsWith("losertracker://record")) return;
+      setShowSettings(false);
+      setTab("food");
+      setDate(todayIso());
+      setRecordToken(token => token + 1);
+    };
+    NativeApp.getLaunchUrl().then(launch => handleUrl(launch?.url));
+    const handle = NativeApp.addListener("appUrlOpen", event => handleUrl(event.url));
+    return () => { handle.then(h => h.remove()); };
+  }, []);
 
   React.useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
@@ -173,6 +189,7 @@ const App: React.FC = () => {
                 pending={pending}
                 notify={show}
                 onOpenSettings={() => setShowSettings(true)}
+                recordToken={recordToken}
               />
             )}
             {tab === "history" && (

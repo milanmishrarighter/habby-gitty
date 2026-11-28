@@ -11,6 +11,7 @@ import { kcal, rupees, signed, STANDING_COLOR, STANDING_TEXT } from "../lib/form
 import { pretty, shift, todayIso } from "../lib/dates";
 import { parseBestMatch, ParsedCommand } from "../lib/voice";
 import { useVoice } from "../lib/useVoice";
+import VoiceNotes from "../components/VoiceNotes";
 
 interface FoodScreenProps {
   date: string;
@@ -23,12 +24,14 @@ interface FoodScreenProps {
   pending: PendingFine | null;
   notify: (text: string, tone?: "ok" | "error") => void;
   onOpenSettings: () => void;
+  /** Bumped when the home-screen widget asks for a recording. */
+  recordToken: number;
 }
 
 const tap = () => { if (Capacitor.isNativePlatform()) Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined); };
 
 const FoodScreen: React.FC<FoodScreenProps> = ({
-  date, onDateChange, days, onSaveItems, savedFoods, onRememberFood, settings, pending, notify, onOpenSettings,
+  date, onDateChange, days, onSaveItems, savedFoods, onRememberFood, settings, pending, notify, onOpenSettings, recordToken,
 }) => {
   const day = days[date] ?? emptyDay(date);
   const guess = guessOf(day);
@@ -206,6 +209,9 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
         <button onClick={() => onDateChange(shift(date, 1))} disabled={isToday} className="w-11 h-11 rounded-full bg-card border border-line text-lg active:scale-95 transition disabled:opacity-30" aria-label="Next day">›</button>
       </div>
 
+      {/* Voice notes: record now, log later. Shown on missed days too. */}
+      <VoiceNotes date={date} autoStartToken={recordToken} notify={notify} />
+
       {!guess && (
         <>
           {/* Manual */}
@@ -345,7 +351,7 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
                     aria-label={listening ? "Stop listening" : "Add by voice"}
                   >
                     {listening && <span className="absolute inset-0 rounded-full bg-over ripple" />}
-                    <MicIcon className={`relative w-7 h-7 ${listening ? "text-ink" : "text-bg"}`} />
+                    <SpeakingIcon className={`relative w-7 h-7 ${listening ? "text-ink" : "text-bg"}`} />
                   </button>
                   <div className="min-w-0">
                     <p className="text-sm">{listening ? <span className="anim-blink">Listening…</span> : "Tap and say"}</p>
@@ -419,10 +425,12 @@ export const Toggle: React.FC<{ checked: boolean; onChange: (on: boolean) => voi
   </button>
 );
 
-const MicIcon: React.FC<{ className?: string }> = ({ className }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className={className}>
-    <rect x="9" y="3" width="6" height="11" rx="3" />
-    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+/** A person speaking: voice straight into a calorie entry. */
+const SpeakingIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20.5c.6-3.6 3.3-5.8 6.5-5.8s5.9 2.2 6.5 5.8" />
+    <path d="M16 6.2c.9.8 1.4 1.8 1.4 2.8s-.5 2-1.4 2.8M18.6 4c1.5 1.4 2.4 3.1 2.4 5s-.9 3.6-2.4 5" />
   </svg>
 );
 
