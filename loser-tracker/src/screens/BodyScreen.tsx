@@ -3,7 +3,7 @@ import LineChart from "../components/LineChart";
 import WeightForecast from "../components/WeightForecast";
 import { WeightInsight } from "../lib/weightInsight";
 import { Day } from "../lib/data";
-import { pretty, todayIso } from "../lib/dates";
+import { todayIso } from "../lib/dates";
 
 interface BodyScreenProps {
   days: Record<string, Day>;
@@ -29,7 +29,6 @@ const BodyScreen: React.FC<BodyScreenProps> = ({ days, onSave, notify, insight, 
       .filter(d => pick(d) !== null)
       .sort((a, b) => a.date.localeCompare(b.date))
       .map(d => ({ date: d.date, value: pick(d) as number }));
-  const weights = series(d => d.weight);
   const waists = series(d => d.waist);
 
   const save = async () => {
@@ -63,7 +62,6 @@ const BodyScreen: React.FC<BodyScreenProps> = ({ days, onSave, notify, insight, 
       </div>
 
       <WeightForecast insight={insight} onOpenSettings={onOpenSettings} />
-      <Trend title="Weight history" unit="kg" points={weights} />
       <Trend title="Waist" unit="cm" points={waists} />
     </div>
   );
@@ -75,19 +73,15 @@ const Trend: React.FC<{ title: string; unit: string; points: { date: string; val
   const change = latest && first ? latest.value - first.value : 0;
   return (
     <div className="card p-5 anim-fade-up">
-      <div className="flex items-baseline justify-between">
-        <p className="label">{title}</p>
-        {latest && (
-          <p className="text-sm">
-            {latest.value} {unit}
-            {points.length > 1 && (
-              <span className={`ml-2 text-xs ${change <= 0 ? "text-good" : "text-over"}`}>
-                {change > 0 ? "+" : ""}{change.toFixed(1)} since {pretty(first.date, "d MMM")}
-              </span>
-            )}
-          </p>
-        )}
-      </div>
+      <p className="label">{title}</p>
+      {latest && (
+        <div className="mt-2 flex items-baseline justify-between">
+          <p className="text-2xl">{latest.value} <span className="text-xs text-mute">{unit}</span></p>
+          {points.length > 1 && (
+            <p className={`text-xs ${change <= 0 ? "text-good" : "text-over"}`}>{change > 0 ? "+" : ""}{change.toFixed(1)} {unit}</p>
+          )}
+        </div>
+      )}
       <div className="mt-3"><LineChart points={points} unit={unit} /></div>
     </div>
   );

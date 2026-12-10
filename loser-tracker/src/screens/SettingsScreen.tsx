@@ -42,6 +42,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ settings, habbyEmails, 
     if (weekday(draft.cycleStart) !== 1) return notify("The start date has to be a Monday.", "error");
     if (!(draft.finePerCalorie >= 0)) return notify("Enter a valid fine per calorie.", "error");
     if (draft.heightCm && (draft.heightCm < 100 || draft.heightCm > 250)) return notify("Height should be in cm, e.g. 178.", "error");
+    if (draft.maintenanceCalories > 6000) {
+      return notify(`Maintenance is per day. For ${kcal(draft.maintenanceCalories)} a week, enter ${kcal(draft.maintenanceCalories / 7)}.`, "error");
+    }
     setBusy(true);
     const ok = await onSave(draft);
     setBusy(false);

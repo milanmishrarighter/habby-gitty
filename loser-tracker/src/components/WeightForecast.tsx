@@ -1,7 +1,7 @@
 import React from "react";
 import { daysBetween, pretty, shift, todayIso } from "../lib/dates";
 import { kcal } from "../lib/format";
-import { ForecastPoint, WeighIn, trendLine } from "../lib/weightModel";
+import { ForecastPoint, WeighIn } from "../lib/weightModel";
 import { WeightInsight } from "../lib/weightInsight";
 
 interface WeightForecastProps {
@@ -13,9 +13,9 @@ const GOOD = "#8be3a8";
 const kg = (n: number) => n.toFixed(1);
 
 /**
- * Where your weight should be, given what you ate since the last weigh-in,
- * with the model's uncertainty, how it has done so far, and where you'll be by
- * the end of the month at your limit.
+ * Where your weight should be, as a few simple cards: the number today, a
+ * chart of weigh-ins and the expected path, where you'll be by month's end,
+ * and how much you burn.
  */
 const WeightForecast: React.FC<WeightForecastProps> = ({ insight, onOpenSettings }) => {
   const today = todayIso();
@@ -40,124 +40,83 @@ const WeightForecast: React.FC<WeightForecastProps> = ({ insight, onOpenSettings
     );
   }
 
-  const { weighIns, fit, points, pace, now, burn, rms, until, plan, paceDaily, limitDaily } = model;
-  const last = weighIns[weighIns.length - 1];
+  const { weighIns, fit, points, now, burn, rms, until, plan, limitDaily } = model;
   const end = points[points.length - 1];
   const learning = fit.weighInsUsed < 3;
 
   return (
-    <div className="card p-5 anim-fade-up">
-      <div className="flex items-baseline justify-between">
-        <p className="label">Expected weight</p>
-        <p className="text-[10px] text-mute">{fit.weighInsUsed} weigh-in{fit.weighInsUsed === 1 ? "" : "s"}</p>
-      </div>
-
-      <div className="mt-3 flex items-end gap-3">
-        <span className="text-[44px] leading-none font-light tracking-tight">{kg(now.mean)}</span>
-        <span className="text-sm text-mute pb-1">kg today</span>
-      </div>
-      <p className="text-xs text-mute mt-2">
-        Likely between <span className="text-ink">{kg(now.mean - now.sd)}</span> and <span className="text-ink">{kg(now.mean + now.sd)}</span> kg on the scale
-        {" "}· last weighed <span className="text-ink">{kg(last.weight)}</span> on {pretty(last.date, "d MMM")}
-        {last.date !== today && (
-          <span className={now.mean <= last.weight ? "text-good" : "text-over"}>
-            {" "}({now.mean <= last.weight ? "−" : "+"}{kg(Math.abs(now.mean - last.weight))} since)
-          </span>
-        )}
-      </p>
-
-      <ForecastChart weighIns={weighIns} points={points} checks={fit.checks} today={today} />
-
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-mute">
-        <Legend swatch={<span className="w-2 h-2 rounded-full bg-ink" />} label="weigh-in" />
-        <Legend swatch={<span className="w-3 h-px bg-mute" />} label="trend" />
-        <Legend swatch={<span className="w-3 h-0.5" style={{ background: GOOD }} />} label="expected" />
-        <Legend swatch={<span className="w-3 h-2 rounded-sm" style={{ background: GOOD, opacity: 0.25 }} />} label="likely range" />
-        <Legend swatch={<span className="w-2 h-2 rounded-full border border-mute" />} label="model's guess before weighing" />
-      </div>
-
-      <div className="mt-5 grid grid-cols-2 gap-2">
-        <Stat
-          label="You burn"
-          value={`${kcal(burn.burn)}`}
-          unit="kcal/day"
-          note={learning ? "formula only · learns from 3+ weigh-ins" : `±${kcal(burn.sd)} · ${burn.effectivePal.toFixed(2)}× your BMR of ${kcal(burn.bmr)}`}
-        />
-        <Stat
-          label="Accuracy"
-          value={`±${(rms ?? fit.noiseSd).toFixed(2)}`}
-          unit="kg"
-          note={rms !== null ? `typical miss over ${fit.checks.length} weigh-ins` : "starting guess · tightens as you weigh in"}
-        />
-      </div>
-
-      <div className="mt-2 rounded-2xl bg-card2 p-4">
-        <p className="label">By {pretty(until, "d MMM")}</p>
-        <div className="mt-2 flex items-baseline justify-between gap-3 text-sm">
-          <span className="text-mute">{limitDaily ? "At your limit" : "At this rate"} <span className="text-[11px]">({kcal(plan)}/day)</span></span>
-          <span className="whitespace-nowrap">{kg(end.mean)} <span className="text-mute text-xs">± {kg(end.sd)}</span></span>
+    <>
+      {/* 1. The answer */}
+      <div className="card p-5 anim-fade-up">
+        <p className="label">Expected weight today</p>
+        <div className="mt-3 flex items-end gap-2">
+          <span className="text-[44px] leading-none font-light tracking-tight">{kg(now.mean)}</span>
+          <span className="text-sm text-mute pb-1">kg</span>
         </div>
-        {pace && paceDaily && limitDaily ? (
-          <div className="mt-1.5 flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-mute">At your recent pace <span className="text-[11px]">({kcal(paceDaily)}/day)</span></span>
-            <span className="whitespace-nowrap">{kg(pace[pace.length - 1].mean)} <span className="text-mute text-xs">± {kg(pace[pace.length - 1].sd)}</span></span>
-          </div>
-        ) : null}
+        <p className="text-xs text-mute mt-2">The scale will likely show {kg(now.mean - now.sd)} – {kg(now.mean + now.sd)}</p>
       </div>
 
-      <button onClick={() => setShowHow(v => !v)} className="mt-4 text-[11px] text-mute underline underline-offset-4">
+      {/* 2. The picture */}
+      <div className="card p-5 anim-fade-up">
+        <div className="flex items-baseline justify-between">
+          <p className="label">Weight</p>
+          <div className="flex gap-3 text-[10px] text-mute">
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-ink" />weighed</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-0.5" style={{ background: GOOD }} />expected</span>
+          </div>
+        </div>
+        <ForecastChart weighIns={weighIns} points={points} today={today} />
+      </div>
+
+      {/* 3. Two numbers */}
+      <div className="grid grid-cols-2 gap-4 anim-fade-up">
+        <div className="card p-5">
+          <p className="label">By {pretty(until, "d MMM")}</p>
+          <p className="text-2xl mt-2">{kg(end.mean)} <span className="text-xs text-mute">kg</span></p>
+          <p className="text-[10px] text-mute mt-1">{limitDaily ? "eating at your limit" : `at ${kcal(plan)}/day`}</p>
+        </div>
+        <div className="card p-5">
+          <p className="label">You burn</p>
+          <p className="text-2xl mt-2">{kcal(burn.burn)}</p>
+          <p className="text-[10px] text-mute mt-1">{learning ? "kcal/day · still learning" : "kcal/day · learned"}</p>
+        </div>
+      </div>
+
+      <button onClick={() => setShowHow(v => !v)} className="text-[11px] text-mute underline underline-offset-4 px-1">
         {showHow ? "Hide how this works" : "How this works"}
       </button>
       {showHow && (
-        <div className="mt-2 space-y-2 text-[11px] leading-relaxed text-mute anim-fade-up">
-          <p>Your burn starts from the Mifflin-St Jeor formula (height, age, weight, sex) at a lightly active level, recalculated every day as your weight changes. Each day, calories eaten minus burned moves the expected weight by 1 kg per 7,700 kcal.</p>
-          <p>Every weigh-in teaches it. Before each one the model makes a guess (the hollow circles), then corrects both its weight and how much you really burn. That correction also soaks up activity and any logging that runs light. Recent weigh-ins count most.</p>
-          <p>The shaded band is where a weigh-in would likely land: the scale's day-to-day wobble (learned from your own weigh-ins: ±{kg(fit.noiseSd)} kg), plus doubt about your burn that grows the further ahead it looks. Days with no calories logged are filled with your average and count as less certain.</p>
+        <div className="card p-5 space-y-2 text-[11px] leading-relaxed text-mute anim-fade-up">
+          <p>Your burn starts from a standard formula (height, age, weight, sex). Calories eaten minus burned move the expected weight, 1 kg per 7,700 kcal.</p>
+          <p>Each weigh-in teaches it how much you really burn, so it gets better the more you weigh in and log. {fit.weighInsUsed} weigh-ins so far{rms !== null ? `; its guesses have been off by about ±${rms.toFixed(1)} kg` : ""}.</p>
+          <p>The green band is where the scale will likely land. It widens the further ahead it looks.</p>
         </div>
       )}
-    </div>
+    </>
   );
 };
-
-const Legend: React.FC<{ swatch: React.ReactNode; label: string }> = ({ swatch, label }) => (
-  <span className="flex items-center gap-1.5">{swatch}{label}</span>
-);
-
-const Stat: React.FC<{ label: string; value: string; unit: string; note: string }> = ({ label, value, unit, note }) => (
-  <div className="rounded-2xl bg-card2 p-4">
-    <p className="label">{label}</p>
-    <p className="mt-1.5 text-lg">{value} <span className="text-xs text-mute">{unit}</span></p>
-    <p className="mt-1 text-[10px] leading-snug text-mute">{note}</p>
-  </div>
-);
 
 interface ChartProps {
   weighIns: WeighIn[];
   points: ForecastPoint[];
-  checks: { date: string; predicted: number; actual: number }[];
   today: string;
 }
 
 /**
- * Weigh-ins and their trend on the left, the expected path from the last
- * weigh-in through today (solid) and on to the month's end (dashed) with its
- * likely range, and each of the model's earlier guesses as a hollow circle
- * joined to what the scale actually said.
+ * Weigh-ins as dots, the expected path from the last one through today
+ * (solid) and on to the month's end (dashed), inside its likely range.
  */
-const ForecastChart: React.FC<ChartProps> = ({ weighIns, points, checks, today }) => {
+const ForecastChart: React.FC<ChartProps> = ({ weighIns, points, today }) => {
   const W = 340, H = 210;
   const pad = { top: 18, right: 34, bottom: 22, left: 30 };
   const start = [weighIns[0].date, shift(today, -56)].sort().reverse()[0]; // at most 8 weeks back
   const end = points[points.length - 1].date;
   const inWindow = <T extends { date: string }>(xs: T[]) => xs.filter(x => x.date >= start);
   const shownWeighIns = inWindow(weighIns);
-  const shownChecks = inWindow(checks);
-  const trend = inWindow(trendLine(weighIns));
 
   const values = [
     ...shownWeighIns.map(w => w.weight),
     ...points.flatMap(p => [p.mean - 1.6 * p.sd, p.mean + 1.6 * p.sd]),
-    ...shownChecks.map(c => c.predicted),
   ];
   let lo = Math.min(...values), hi = Math.max(...values);
   if (hi - lo < 2) { const mid = (hi + lo) / 2; lo = mid - 1; hi = mid + 1; }
@@ -195,17 +154,6 @@ const ForecastChart: React.FC<ChartProps> = ({ weighIns, points, checks, today }
       <line x1={x(today)} x2={x(today)} y1={pad.top - 6} y2={H - pad.bottom} stroke="#3a3a3a" strokeDasharray="2 3" />
       <text x={x(today)} y={pad.top - 9} fill="#8b8b8b" fontSize="8.5" textAnchor="middle">today</text>
 
-      {/* The model's guesses before each weigh-in, joined to what the scale said */}
-      {shownChecks.map(c => (
-        <g key={c.date} opacity="0.75">
-          <line x1={x(c.date)} x2={x(c.date)} y1={y(c.predicted)} y2={y(c.actual)} stroke="#5a5a5a" />
-          <circle cx={x(c.date)} cy={y(c.predicted)} r="2.6" fill="#171717" stroke="#8b8b8b" strokeWidth="1" />
-        </g>
-      ))}
-
-      {trend.length > 1 && (
-        <path d={line(trend.map(t => ({ date: t.date, v: t.weight })))} fill="none" stroke="#6b6b6b" strokeWidth="1" pathLength={1} strokeDasharray={1} strokeDashoffset={1} className="draw-line" />
-      )}
       {shownWeighIns.length > 1 && (
         <path d={line(shownWeighIns.map(w => ({ date: w.date, v: w.weight })))} fill="none" stroke="#ececec" strokeOpacity="0.35" strokeWidth="1" />
       )}

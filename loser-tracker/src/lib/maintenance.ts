@@ -1,6 +1,9 @@
 import { Day, dayTotal } from "./data";
 import { KCAL_PER_KG } from "./weightModel";
 
+/** Above this, a "daily" maintenance figure is really a weekly one. */
+export const MAX_DAILY_MAINTENANCE = 6000;
+
 export interface Maintenance {
   perDay: number;
   source: "set" | "learned";
