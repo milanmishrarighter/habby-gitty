@@ -14,9 +14,6 @@ interface SettingsScreenProps {
 }
 
 const LIMIT_FIELDS: [keyof LoserSettings, string][] = [
-  ["weekdayLimit", "Weekday (Mon–Fri)"],
-  ["saturdayLimit", "Saturday"],
-  ["sundayLimit", "Sunday"],
   ["weeklyLimit", "Weekly"],
   ["monthlyLimit", "Monthly (4 weeks)"],
 ];
@@ -27,7 +24,6 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ settings, habbyEmails, 
   const [busy, setBusy] = React.useState(false);
   const set = <K extends keyof LoserSettings>(key: K, value: LoserSettings[K]) => setDraft(d => ({ ...d, [key]: value }));
 
-  const weekFromDays = draft.weekdayLimit * 5 + draft.saturdayLimit + draft.sundayLimit;
   const emailChoices = [...new Set([...habbyEmails, ...draft.fineEmails])];
   const monthsStarted = Object.keys(settings.ledger).length > 0;
 
@@ -44,6 +40,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ settings, habbyEmails, 
   const save = async () => {
     if (weekday(draft.cycleStart) !== 1) return notify("The start date has to be a Monday.", "error");
     if (!(draft.finePerCalorie >= 0)) return notify("Enter a valid fine per calorie.", "error");
+    if (draft.heightCm && (draft.heightCm < 100 || draft.heightCm > 250)) return notify("Height should be in cm, e.g. 178.", "error");
     setBusy(true);
     const ok = await onSave(draft);
     setBusy(false);
@@ -68,9 +65,31 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ settings, habbyEmails, 
           </div>
         ))}
         <p className="text-xs text-mute">
-          Daily and weekly limits are guides only. Your days add up to {kcal(weekFromDays)} a week.
-          Only the monthly limit can fine you.
+          The weekly limit is a guide ({kcal(draft.weeklyLimit / 7)} a day on average). Only the monthly limit can fine you.
         </p>
+      </section>
+
+      <section className="card p-5 space-y-4">
+        <p className="label">You</p>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-sm">Height · cm</span>
+          <input className="field w-36 text-right" type="number" inputMode="decimal" placeholder="—" value={draft.heightCm || ""} onChange={e => set("heightCm", Number(e.target.value) || 0)} />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-sm">Date of birth</span>
+          <input className="field w-44" type="date" value={draft.birthDate} onChange={e => set("birthDate", e.target.value)} />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-sm">Body</span>
+          <div className="flex rounded-2xl bg-card2 border border-line p-1">
+            {(["male", "female"] as const).map(sex => (
+              <button key={sex} onClick={() => set("sex", sex)} className={`px-4 py-2 rounded-xl text-xs transition ${draft.sex === sex ? "bg-ink text-bg" : "text-mute"}`}>
+                {sex === "male" ? "Male" : "Female"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-xs text-mute">Used to work out how much you burn, for the expected-weight graph in Body.</p>
       </section>
 
       <section className="card p-5 space-y-4">

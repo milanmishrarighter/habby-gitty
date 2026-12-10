@@ -1,4 +1,4 @@
-import { daysBetween, shift, weekday, datesFrom } from "./dates";
+import { daysBetween, shift, datesFrom } from "./dates";
 
 /**
  * Months here are not calendar months: every 4 weeks from the start Monday is
@@ -8,10 +8,8 @@ export const DAYS_PER_WEEK = 7;
 export const WEEKS_PER_MONTH = 4;
 export const DAYS_PER_MONTH = DAYS_PER_WEEK * WEEKS_PER_MONTH;
 
+/** Only weeks and months have limits; days are just what was eaten. */
 export interface Limits {
-  weekdayLimit: number;
-  saturdayLimit: number;
-  sundayLimit: number;
   weeklyLimit: number;
   monthlyLimit: number;
 }
@@ -37,14 +35,6 @@ export const monthOf = (cycleStart: string, date: string) => monthAt(cycleStart,
 
 export const weekOf = (cycleStart: string, date: string) =>
   spanAt(cycleStart, DAYS_PER_WEEK, Math.floor(daysBetween(cycleStart, date) / DAYS_PER_WEEK));
-
-/** The visual target for a single day: Saturday and Sunday have their own. */
-export const dayLimit = (limits: Limits, date: string) => {
-  const day = weekday(date);
-  if (day === 6) return limits.saturdayLimit;
-  if (day === 0) return limits.sundayLimit;
-  return limits.weekdayLimit;
-};
 
 /** good under 85% of the limit, close up to it, over beyond it. */
 export type Standing = "good" | "close" | "over" | "unset";

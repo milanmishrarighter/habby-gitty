@@ -195,7 +195,7 @@ const App: React.FC = () => {
             {tab === "history" && (
               <HistoryScreen days={days} settings={settings} pending={pending} onOpenDate={d => { setDate(d); setTab("food"); }} />
             )}
-            {tab === "body" && <BodyScreen days={days} onSave={handleSaveBody} notify={show} />}
+            {tab === "body" && <BodyScreen days={days} onSave={handleSaveBody} notify={show} settings={settings} onOpenSettings={() => setShowSettings(true)} />}
           </div>
         )}
       </main>

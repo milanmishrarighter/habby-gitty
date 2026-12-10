@@ -5,7 +5,7 @@ project and login.
 
 ## Install
 
-Download `release/loser-tracker-1.2.1.apk` on the phone and open it. Android
+Download `release/loser-tracker-1.3.0.apk` on the phone and open it. Android
 will ask to allow installing apps from your browser or file manager the first
 time. Later versions install over the top and keep you signed in.
 
@@ -33,6 +33,18 @@ over the monthly limit owes calories over × ₹10 (configurable). The next mont
 is its recovery month: each calorie it ends under the limit wipes ₹10 off.
 Whatever is left is emailed to the chosen people the first time the app is
 opened after the recovery month ends. Being under never builds a balance.
+Weekly limits are a guide only; there are no daily limits.
+
+## Expected weight
+
+`src/lib/weightModel.ts`. Burn = Mifflin-St Jeor BMR (height, age, weight,
+sex from Settings) × 1.375 + a learned correction; each day's calories eaten
+minus burned move the weight by 1 kg per 7,700 kcal. An extended Kalman
+filter tracks weight and the correction across weigh-ins, filling unlogged
+days with nearby averages at higher uncertainty, and picks the weigh-in noise
+by likelihood around a ±0.6 kg prior. The Body tab shows today's expected
+weight, the model's one-step guesses against each weigh-in, and a forecast
+band to the end of the month at your weekly limit and at your recent pace.
 
 ## Build
 

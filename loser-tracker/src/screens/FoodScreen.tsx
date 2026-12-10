@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import AnimatedNumber from "../components/AnimatedNumber";
 import Ring from "../components/Ring";
 import { Day, FoodItem, SavedFood, dayTotal, emptyDay, guessOf, itemCalories, makeItem } from "../lib/data";
-import { dayLimit, monthOf, standing, weekOf } from "../lib/cycles";
+import { monthOf, standing, weekOf } from "../lib/cycles";
 import { LoserSettings } from "../lib/settings";
 import { PendingFine } from "../lib/fines";
 import { kcal, rupees, signed, STANDING_COLOR, STANDING_TEXT } from "../lib/format";
@@ -36,7 +36,6 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
   const day = days[date] ?? emptyDay(date);
   const guess = guessOf(day);
   const total = dayTotal(day);
-  const limit = dayLimit(settings, date);
 
   const week = weekOf(settings.cycleStart, date);
   const month = monthOf(settings.cycleStart, date);
@@ -44,8 +43,9 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
   const monthUsed = month.dates.reduce((sum, d) => sum + dayTotal(days[d]), 0);
   const weekLeft = settings.weeklyLimit - weekUsed;
   const monthLeft = settings.monthlyLimit - monthUsed;
-  const dayStanding = standing(total, limit);
-  const limitsSet = settings.weekdayLimit > 0 && settings.weeklyLimit > 0 && settings.monthlyLimit > 0;
+  // The ring around today's total shows how far through the week's budget you are.
+  const weekStanding = standing(weekUsed, settings.weeklyLimit);
+  const limitsSet = settings.weeklyLimit > 0 && settings.monthlyLimit > 0;
 
   // Composer
   const [sign, setSign] = React.useState<1 | -1>(1);
@@ -139,7 +139,7 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
     if (on) {
       const real = day.items.filter(i => !i.guess);
       if (real.length > 0 && !window.confirm(`Marking this as missed replaces the ${real.length} item${real.length === 1 ? "" : "s"} logged for it with one guessed total. Continue?`)) return;
-      const value = Math.round(Number(guessInput) || limit || 0);
+      const value = Math.round(Number(guessInput) || settings.weeklyLimit / 7 || 0);
       setGuessInput(String(value));
       await onSaveItems(date, [makeItem("Missed day — guessed total", value, true)]);
     } else {
@@ -163,13 +163,13 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
     <div className="px-5 pb-8 space-y-5">
       {/* Day, week and month at a glance */}
       <div className="grid grid-cols-[auto_1fr] gap-4 items-center anim-fade-up">
-        <Ring size={176} stroke={6} progress={limit ? total / limit : 0} color={STANDING_COLOR[dayStanding]}>
+        <Ring size={176} stroke={6} progress={settings.weeklyLimit ? weekUsed / settings.weeklyLimit : 0} color={STANDING_COLOR[weekStanding]}>
           <div className="w-[150px] h-[150px] rounded-full bg-ink text-bg flex flex-col items-center justify-center">
             <span className="text-[40px] leading-none font-light tracking-tight">
               <AnimatedNumber value={total} />
             </span>
             <span className="mt-2 text-[11px] tracking-wide">
-              {limit ? `of ${kcal(limit)} kcal` : "kcal"}
+              kcal {isTodayLabel(date)}
             </span>
           </div>
         </Ring>
@@ -181,7 +181,7 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
 
       {!limitsSet && (
         <button onClick={onOpenSettings} className="w-full card p-4 text-left text-sm text-close anim-fade-up">
-          Set your daily, weekly and monthly limits in Settings to see what's left. →
+          Set your weekly and monthly limits in Settings to see what's left. →
         </button>
       )}
 
@@ -287,9 +287,7 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
       <div>
         <div className="flex items-baseline justify-between mb-3">
           <p className="label">{guess ? "Guessed day" : `${realItems.length} item${realItems.length === 1 ? "" : "s"}`}</p>
-          <p className={`text-xs ${STANDING_TEXT[dayStanding]}`}>
-            {limit ? (total > limit ? `${kcal(total - limit)} over today` : `${kcal(limit - total)} left today`) : ""}
-          </p>
+          <p className="text-xs text-mute">{kcal(total)} kcal</p>
         </div>
         {day.items.length === 0 ? (
           <p className="text-sm text-mute text-center py-6">Nothing logged yet.</p>
@@ -397,6 +395,8 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
     </div>
   );
 };
+
+const isTodayLabel = (date: string) => (date === todayIso() ? "today" : pretty(date, "d MMM"));
 
 const LeftPill: React.FC<{ label: string; value: number; limit: number; used: number }> = ({ label, value, limit, used }) => {
   const s = standing(used, limit);

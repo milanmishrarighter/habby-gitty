@@ -2,7 +2,7 @@ import React from "react";
 import Ring from "../components/Ring";
 import AnimatedNumber from "../components/AnimatedNumber";
 import { Day, dayTotal, guessOf } from "../lib/data";
-import { dayLimit, monthAt, monthIndexOf, standing, WEEKS_PER_MONTH, DAYS_PER_WEEK } from "../lib/cycles";
+import { monthAt, monthIndexOf, standing, WEEKS_PER_MONTH, DAYS_PER_WEEK } from "../lib/cycles";
 import { LoserSettings } from "../lib/settings";
 import { PendingFine } from "../lib/fines";
 import { kcal, rupees, STANDING_COLOR, STANDING_TEXT } from "../lib/format";
@@ -22,6 +22,9 @@ const HistoryScreen: React.FC<HistoryScreenProps> = ({ days, settings, pending, 
   const month = monthAt(settings.cycleStart, index);
   const total = month.dates.reduce((sum, d) => sum + dayTotal(days[d]), 0);
   const s = standing(total, settings.monthlyLimit);
+  // Day bars are drawn against the biggest day of the month: just how much,
+  // no per-day verdict.
+  const barScale = Math.max(1, ...month.dates.map(d => dayTotal(days[d])));
   const ledger = Object.values(settings.ledger).sort((a, b) => b.month - a.month);
   // Months before the start date still show, for the days Habby logged.
   const earliest = Object.keys(days).sort()[0];
@@ -70,8 +73,6 @@ const HistoryScreen: React.FC<HistoryScreenProps> = ({ days, settings, pending, 
             <div className="mt-3 grid grid-cols-7 gap-1.5">
               {dates.map(d => {
                 const t = dayTotal(days[d]);
-                const lim = dayLimit(settings, d);
-                const ds = standing(t, lim);
                 const future = d > today;
                 const logged = (days[d]?.items.length ?? 0) > 0;
                 return (
@@ -79,7 +80,7 @@ const HistoryScreen: React.FC<HistoryScreenProps> = ({ days, settings, pending, 
                     <div className="w-full h-16 rounded-lg bg-card2 flex items-end overflow-hidden">
                       <div
                         className="w-full rounded-lg transition-all duration-700"
-                        style={{ height: `${lim ? Math.min(100, (t / lim) * 100) : logged ? 50 : 0}%`, background: STANDING_COLOR[ds] }}
+                        style={{ height: `${Math.max(0, (t / barScale) * 100)}%`, background: "#ececec", opacity: d === today ? 1 : 0.7 }}
                       />
                     </div>
                     <span className={`text-[10px] ${d === today ? "text-ink" : "text-mute"}`}>{pretty(d, "EEEEE")}</span>

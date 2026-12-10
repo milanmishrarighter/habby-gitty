@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { evaluateFines, monthResult } from "../src/lib/fines";
 import { parseCommand, parseNumber } from "../src/lib/voice";
-import { monthOf, weekOf, dayLimit, monthIndexOf } from "../src/lib/cycles";
+import { monthOf, weekOf, monthIndexOf } from "../src/lib/cycles";
+import { bmr, fitModel, forecast, makeIntake, simulate, Profile, WeighIn } from "../src/lib/weightModel";
+import { shift } from "../src/lib/dates";
 
 // --- Fines -------------------------------------------------------------------
 const limit = 60000;
@@ -52,9 +54,64 @@ assert.equal(monthIndexOf(start, "2026-12-28"), 1);
 assert.equal(monthIndexOf(start, "2026-11-29"), -1);
 assert.deepEqual([monthOf(start, "2026-12-10").start, monthOf(start, "2026-12-10").end], ["2026-11-30", "2026-12-27"]);
 assert.deepEqual([weekOf(start, "2026-12-10").start, weekOf(start, "2026-12-10").end], ["2026-12-07", "2026-12-13"]);
-const limits = { weekdayLimit: 2000, saturdayLimit: 2500, sundayLimit: 2800, weeklyLimit: 0, monthlyLimit: 0 };
-assert.equal(dayLimit(limits, "2026-12-05"), 2500); // Saturday
-assert.equal(dayLimit(limits, "2026-12-06"), 2800); // Sunday
-assert.equal(dayLimit(limits, "2026-12-07"), 2000); // Monday
+
+// --- Weight model ----------------------------------------------------------------
+const profile: Profile = { heightCm: 178, birthDate: "1994-06-15", sex: "male" };
+// Mifflin-St Jeor, man, 90 kg, 178 cm, ~32.5 y: 900 + 1112.5 − 162.5 + 5 = 1855.
+assert.ok(Math.abs(bmr(90, profile, "2026-12-15") - 1855) < 2);
+
+// Deterministic pseudo-random noise so the test is repeatable.
+let seed = 7;
+const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const gauss = () => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand());
+
+const runScenario = (trueCorrection: number, noise: number, logEvery: number) => {
+  const start = "2026-09-01";
+  const days = 100;
+  const eaten = (d: string) => 2100 + ((d.charCodeAt(9) * 37) % 400) - 200; // 1900–2300 a day
+  const loggedDates = Array.from({ length: days }, (_, i) => shift(start, i)).filter((_, i) => i % logEvery === 0);
+  const truth = simulate(92, start, shift(start, days), d => ({ kcal: eaten(d), sd: 0 }), profile, trueCorrection);
+  const weighIns: WeighIn[] = truth.filter((_, i) => i % 3 === 0).map(p => ({ date: p.date, weight: p.weight + noise * gauss() }));
+  const raw = (d: string) => (loggedDates.includes(d) ? eaten(d) : null);
+  const intake = makeIntake(raw, loggedDates, 2000);
+  const today = shift(start, days);
+  return { fit: fitModel(weighIns, intake, profile, today), truth, weighIns, intake, today };
+};
+
+{
+  const { fit } = runScenario(250, 0.5, 1);
+  assert.ok(Math.abs(fit.correction - 250) < 90, `correction ${fit.correction}`);
+  assert.ok(fit.noiseSd > 0.3 && fit.noiseSd < 0.75, `noise ${fit.noiseSd}`);
+  assert.ok(fit.correctionSd < 120, `correction sd ${fit.correctionSd}`);
+  // Honest one-step-ahead checks: misses are about the noise size.
+  const rms = Math.sqrt(fit.checks.reduce((s, c) => s + (c.actual - c.predicted) ** 2, 0) / fit.checks.length);
+  assert.ok(rms < 1, `rms ${rms}`);
+}
+{
+  // Only every other day logged: still close, a bit less sure.
+  const { fit } = runScenario(-150, 0.4, 2);
+  assert.ok(Math.abs(fit.correction + 150) < 120, `sparse correction ${fit.correction}`);
+}
+{
+  // A single weigh-in: nothing learned, the prior stands.
+  const { weighIns, intake, today } = runScenario(0, 0.5, 1);
+  const fit = fitModel(weighIns.slice(0, 1), intake, profile, today);
+  assert.equal(fit.correction, 0);
+  assert.equal(fit.correctionSd, 350);
+  // Forecast spread grows the further ahead it looks.
+  const f = forecast(intake, profile, fit, weighIns[0].date, shift(weighIns[0].date, 28), 1800);
+  assert.ok(f[f.length - 1].sd > f[1].sd);
+  // Eating 1800 against a ~2550 burn loses weight.
+  assert.ok(f[f.length - 1].mean < f[0].mean);
+}
+{
+  // Forecast from the last weigh-in lands near the true weight today.
+  const { fit, truth, weighIns, intake, today } = runScenario(200, 0.3, 1);
+  const earlier = fitModel(weighIns.slice(0, -1), intake, profile, today);
+  const f = forecast(intake, profile, earlier, today, today, 2000);
+  const expected = f[f.length - 1];
+  const actual = truth[truth.length - 1].weight;
+  assert.ok(Math.abs(expected.mean - actual) < 2.5 * expected.sd, `${expected.mean} vs ${actual} ± ${expected.sd}`);
+}
 
 console.log("All tests passed");

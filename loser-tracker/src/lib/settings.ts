@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { Limits } from "./cycles";
+import { Sex } from "./weightModel";
 
 /** A fine whose recovery month has ended, recorded once and never re-judged. */
 export interface LedgerEntry {
@@ -16,6 +17,9 @@ export interface LedgerEntry {
 }
 
 export interface LoserSettings extends Limits {
+  heightCm: number;        // 0 until set
+  birthDate: string;       // "" until set
+  sex: Sex;
   cycleStart: string;      // a Monday; month 1 starts here
   finePerCalorie: number;  // ₹ per calorie over the monthly limit
   fineEmails: string[];
@@ -30,9 +34,9 @@ const KEY = "loser_tracker";
 export const EMAIL_TAGS = ["{{owed}}", "{{fine}}", "{{over}}", "{{recovered}}", "{{period}}", "{{limit}}"];
 
 export const DEFAULT_SETTINGS: LoserSettings = {
-  weekdayLimit: 0,
-  saturdayLimit: 0,
-  sundayLimit: 0,
+  heightCm: 0,
+  birthDate: "",
+  sex: "male",
   weeklyLimit: 0,
   monthlyLimit: 0,
   cycleStart: "2026-11-30",
