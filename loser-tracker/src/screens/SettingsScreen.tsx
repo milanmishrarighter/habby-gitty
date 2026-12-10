@@ -6,6 +6,7 @@ import { pretty, weekday } from "../lib/dates";
 interface SettingsScreenProps {
   settings: LoserSettings;
   habbyEmails: string[];
+  learnedBurn: number | null;
   userEmail: string;
   onSave: (next: LoserSettings) => Promise<boolean>;
   onClose: () => void;
@@ -18,7 +19,7 @@ const LIMIT_FIELDS: [keyof LoserSettings, string][] = [
   ["monthlyLimit", "Monthly (4 weeks)"],
 ];
 
-const SettingsScreen: React.FC<SettingsScreenProps> = ({ settings, habbyEmails, userEmail, onSave, onClose, onSignOut, notify }) => {
+const SettingsScreen: React.FC<SettingsScreenProps> = ({ settings, habbyEmails, learnedBurn, userEmail, onSave, onClose, onSignOut, notify }) => {
   const [draft, setDraft] = React.useState<LoserSettings>(settings);
   const [newEmail, setNewEmail] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -64,6 +65,23 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ settings, habbyEmails, 
             />
           </div>
         ))}
+        <div className="pt-2 border-t border-line flex items-center justify-between gap-4">
+          <span className="text-sm">Maintenance · per day</span>
+          <input
+            className="field w-36 text-right"
+            type="number"
+            inputMode="numeric"
+            placeholder={learnedBurn ? String(learnedBurn) : "0"}
+            value={draft.maintenanceCalories || ""}
+            onChange={e => set("maintenanceCalories", Number(e.target.value) || 0)}
+          />
+        </div>
+        <p className="text-xs text-mute">
+          What you'd eat to stay the same weight. The Food tab shows how far under or over it you are today, this week and this month.
+          {learnedBurn
+            ? <> Leave it empty to use what the app has learned you burn: <button className="underline text-ink" onClick={() => set("maintenanceCalories", learnedBurn)}>{kcal(learnedBurn)}</button>.</>
+            : " Once you've added height, birth date and a few weigh-ins, the app can suggest one."}
+        </p>
         <p className="text-xs text-mute">
           The weekly limit is a guide ({kcal(draft.weeklyLimit / 7)} a day on average). Only the monthly limit can fine you.
         </p>

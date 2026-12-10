@@ -12,6 +12,8 @@ import { pretty, shift, todayIso } from "../lib/dates";
 import { parseBestMatch, ParsedCommand } from "../lib/voice";
 import { useVoice } from "../lib/useVoice";
 import VoiceNotes from "../components/VoiceNotes";
+import MaintenanceStrip from "../components/MaintenanceStrip";
+import { Maintenance } from "../lib/maintenance";
 
 interface FoodScreenProps {
   date: string;
@@ -26,12 +28,13 @@ interface FoodScreenProps {
   onOpenSettings: () => void;
   /** Bumped when the home-screen widget asks for a recording. */
   recordToken: number;
+  maintenance: Maintenance | null;
 }
 
 const tap = () => { if (Capacitor.isNativePlatform()) Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined); };
 
 const FoodScreen: React.FC<FoodScreenProps> = ({
-  date, onDateChange, days, onSaveItems, savedFoods, onRememberFood, settings, pending, notify, onOpenSettings, recordToken,
+  date, onDateChange, days, onSaveItems, savedFoods, onRememberFood, settings, pending, notify, onOpenSettings, recordToken, maintenance,
 }) => {
   const day = days[date] ?? emptyDay(date);
   const guess = guessOf(day);
@@ -178,6 +181,15 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
           <LeftPill label="Month left" value={monthLeft} limit={settings.monthlyLimit} used={monthUsed} />
         </div>
       </div>
+
+      <MaintenanceStrip
+        maintenance={maintenance}
+        days={days}
+        date={date}
+        weekDates={week.dates}
+        monthDates={month.dates}
+        onOpenSettings={onOpenSettings}
+      />
 
       {!limitsSet && (
         <button onClick={onOpenSettings} className="w-full card p-4 text-left text-sm text-close anim-fade-up">

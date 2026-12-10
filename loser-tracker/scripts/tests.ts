@@ -4,6 +4,7 @@ import { parseCommand, parseNumber } from "../src/lib/voice";
 import { monthOf, weekOf, monthIndexOf } from "../src/lib/cycles";
 import { bmr, fitModel, forecast, makeIntake, simulate, Profile, WeighIn } from "../src/lib/weightModel";
 import { shift } from "../src/lib/dates";
+import { maintenanceGap, effectiveMaintenance } from "../src/lib/maintenance";
 
 // --- Fines -------------------------------------------------------------------
 const limit = 60000;
@@ -112,6 +113,20 @@ const runScenario = (trueCorrection: number, noise: number, logEvery: number) =>
   const expected = f[f.length - 1];
   const actual = truth[truth.length - 1].weight;
   assert.ok(Math.abs(expected.mean - actual) < 2.5 * expected.sd, `${expected.mean} vs ${actual} ± ${expected.sd}`);
+}
+
+// --- Maintenance --------------------------------------------------------------
+{
+  const item = (kcal: number) => ({ id: String(kcal), foodName: "x", minCalorie: kcal, maxCalorie: kcal });
+  const d = (date: string, ...kcal: number[]) => ({ date, items: kcal.map(item), burned: 0, weight: null, waist: null });
+  const days = { "2026-12-07": d("2026-12-07", 1800, 300), "2026-12-08": d("2026-12-08"), "2026-12-09": d("2026-12-09", 2600) };
+  const g = maintenanceGap(days, ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"], 2400, "2026-12-09");
+  // 2100 + 2600 eaten over 2 logged days against 4800: 100 under. Unlogged and future days don't count.
+  assert.equal(g.gap, -100);
+  assert.equal(g.loggedDays, 2);
+  assert.deepEqual(effectiveMaintenance(0, 2550), { perDay: 2550, source: "learned" });
+  assert.deepEqual(effectiveMaintenance(2300, 2550), { perDay: 2300, source: "set" });
+  assert.equal(effectiveMaintenance(0, null), null);
 }
 
 console.log("All tests passed");

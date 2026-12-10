@@ -1,7 +1,7 @@
 import React from "react";
 import LineChart from "../components/LineChart";
 import WeightForecast from "../components/WeightForecast";
-import { LoserSettings } from "../lib/settings";
+import { WeightInsight } from "../lib/weightInsight";
 import { Day } from "../lib/data";
 import { pretty, todayIso } from "../lib/dates";
 
@@ -9,11 +9,11 @@ interface BodyScreenProps {
   days: Record<string, Day>;
   onSave: (date: string, weight: number | null, waist: number | null) => Promise<boolean>;
   notify: (text: string, tone?: "ok" | "error") => void;
-  settings: LoserSettings;
+  insight: WeightInsight;
   onOpenSettings: () => void;
 }
 
-const BodyScreen: React.FC<BodyScreenProps> = ({ days, onSave, notify, settings, onOpenSettings }) => {
+const BodyScreen: React.FC<BodyScreenProps> = ({ days, onSave, notify, insight, onOpenSettings }) => {
   const [date, setDate] = React.useState(todayIso());
   const [weight, setWeight] = React.useState("");
   const [waist, setWaist] = React.useState("");
@@ -62,7 +62,7 @@ const BodyScreen: React.FC<BodyScreenProps> = ({ days, onSave, notify, settings,
         <button className="btn-ink w-full" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</button>
       </div>
 
-      <WeightForecast days={days} settings={settings} onOpenSettings={onOpenSettings} />
+      <WeightForecast insight={insight} onOpenSettings={onOpenSettings} />
       <Trend title="Weight history" unit="kg" points={weights} />
       <Trend title="Waist" unit="cm" points={waists} />
     </div>

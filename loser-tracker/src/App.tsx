@@ -9,6 +9,8 @@ import { currentFines, settleFines } from "./lib/fineRunner";
 import { rupees } from "./lib/format";
 import { todayIso } from "./lib/dates";
 import { useKeyboard } from "./lib/useKeyboard";
+import { computeWeightInsight, learnedBurn } from "./lib/weightInsight";
+import { effectiveMaintenance } from "./lib/maintenance";
 import Toasts, { useToasts } from "./components/Toast";
 import LoginScreen from "./screens/LoginScreen";
 import FoodScreen from "./screens/FoodScreen";
@@ -138,6 +140,11 @@ const App: React.FC = () => {
     }
   };
 
+  // The weight model runs once per change to the logs, shared by every screen.
+  const insight = React.useMemo(() => computeWeightInsight(days, settings, todayIso()), [days, settings]);
+  const learned = learnedBurn(insight);
+  const maintenance = effectiveMaintenance(settings.maintenanceCalories, learned);
+
   if (!authReady) return <div className="min-h-screen" />;
   if (!session) return <><LoginScreen /><Toasts toasts={toasts} /></>;
 
@@ -169,6 +176,7 @@ const App: React.FC = () => {
           <SettingsScreen
             settings={settings}
             habbyEmails={habbyEmails}
+            learnedBurn={learned}
             userEmail={session.user.email ?? ""}
             onSave={handleSaveSettings}
             onClose={() => setShowSettings(false)}
@@ -190,12 +198,13 @@ const App: React.FC = () => {
                 notify={show}
                 onOpenSettings={() => setShowSettings(true)}
                 recordToken={recordToken}
+                maintenance={maintenance}
               />
             )}
             {tab === "history" && (
-              <HistoryScreen days={days} settings={settings} pending={pending} onOpenDate={d => { setDate(d); setTab("food"); }} />
+              <HistoryScreen days={days} settings={settings} pending={pending} maintenance={maintenance} onOpenDate={d => { setDate(d); setTab("food"); }} />
             )}
-            {tab === "body" && <BodyScreen days={days} onSave={handleSaveBody} notify={show} settings={settings} onOpenSettings={() => setShowSettings(true)} />}
+            {tab === "body" && <BodyScreen days={days} onSave={handleSaveBody} notify={show} insight={insight} onOpenSettings={() => setShowSettings(true)} />}
           </div>
         )}
       </main>

@@ -17,6 +17,7 @@ export interface LedgerEntry {
 }
 
 export interface LoserSettings extends Limits {
+  maintenanceCalories: number; // kcal/day; 0 = use the learned burn
   heightCm: number;        // 0 until set
   birthDate: string;       // "" until set
   sex: Sex;
@@ -34,6 +35,7 @@ const KEY = "loser_tracker";
 export const EMAIL_TAGS = ["{{owed}}", "{{fine}}", "{{over}}", "{{recovered}}", "{{period}}", "{{limit}}"];
 
 export const DEFAULT_SETTINGS: LoserSettings = {
+  maintenanceCalories: 0,
   heightCm: 0,
   birthDate: "",
   sex: "male",

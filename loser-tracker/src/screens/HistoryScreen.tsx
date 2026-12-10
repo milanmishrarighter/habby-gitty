@@ -7,15 +7,17 @@ import { LoserSettings } from "../lib/settings";
 import { PendingFine } from "../lib/fines";
 import { kcal, rupees, STANDING_COLOR, STANDING_TEXT } from "../lib/format";
 import { pretty, todayIso } from "../lib/dates";
+import { Maintenance, maintenanceGap } from "../lib/maintenance";
 
 interface HistoryScreenProps {
   days: Record<string, Day>;
   settings: LoserSettings;
   pending: PendingFine | null;
   onOpenDate: (date: string) => void;
+  maintenance: Maintenance | null;
 }
 
-const HistoryScreen: React.FC<HistoryScreenProps> = ({ days, settings, pending, onOpenDate }) => {
+const HistoryScreen: React.FC<HistoryScreenProps> = ({ days, settings, pending, onOpenDate, maintenance }) => {
   const today = todayIso();
   const currentIndex = monthIndexOf(settings.cycleStart, today);
   const [index, setIndex] = React.useState(currentIndex);
@@ -55,6 +57,7 @@ const HistoryScreen: React.FC<HistoryScreenProps> = ({ days, settings, pending, 
                 : `${kcal(settings.monthlyLimit - total)} under ${kcal(settings.monthlyLimit)}`
               : "No monthly limit set"}
           </p>
+          {maintenance && <GapLine gap={maintenanceGap(days, month.dates, maintenance.perDay, today)} />}
         </div>
       </div>
 
@@ -70,6 +73,7 @@ const HistoryScreen: React.FC<HistoryScreenProps> = ({ days, settings, pending, 
                 {kcal(weekTotal)}{settings.weeklyLimit ? <span className="text-mute"> / {kcal(settings.weeklyLimit)}</span> : null}
               </p>
             </div>
+            {maintenance && <GapLine gap={maintenanceGap(days, dates, maintenance.perDay, today)} align="right" />}
             <div className="mt-3 grid grid-cols-7 gap-1.5">
               {dates.map(d => {
                 const t = dayTotal(days[d]);
@@ -120,6 +124,18 @@ const HistoryScreen: React.FC<HistoryScreenProps> = ({ days, settings, pending, 
         ))}
       </div>
     </div>
+  );
+};
+
+/** "−3,200 vs maintenance over 5 days (−0.42 kg)" */
+const GapLine: React.FC<{ gap: ReturnType<typeof maintenanceGap>; align?: "right" }> = ({ gap, align }) => {
+  if (gap.loggedDays === 0) return null;
+  const under = gap.gap <= 0;
+  return (
+    <p className={`text-[10px] mt-1 text-mute ${align === "right" ? "text-right" : ""}`}>
+      <span className={under ? "text-good" : "text-over"}>{under ? "−" : "+"}{kcal(Math.abs(gap.gap))}</span>
+      {" "}vs maintenance · {gap.loggedDays}d · {under ? "−" : "+"}{Math.abs(gap.kg).toFixed(2)} kg
+    </p>
   );
 };
 

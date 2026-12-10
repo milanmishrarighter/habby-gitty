@@ -1,16 +1,11 @@
 import React from "react";
-import { Day, dayTotal } from "../lib/data";
-import { LoserSettings } from "../lib/settings";
-import { monthOf } from "../lib/cycles";
 import { daysBetween, pretty, shift, todayIso } from "../lib/dates";
 import { kcal } from "../lib/format";
-import {
-  ForecastPoint, WeighIn, burnToday, fitModel, forecast, makeIntake, profileComplete, trendLine,
-} from "../lib/weightModel";
+import { ForecastPoint, WeighIn, trendLine } from "../lib/weightModel";
+import { WeightInsight } from "../lib/weightInsight";
 
 interface WeightForecastProps {
-  days: Record<string, Day>;
-  settings: LoserSettings;
+  insight: WeightInsight;
   onOpenSettings: () => void;
 }
 
@@ -22,41 +17,11 @@ const kg = (n: number) => n.toFixed(1);
  * with the model's uncertainty, how it has done so far, and where you'll be by
  * the end of the month at your limit.
  */
-const WeightForecast: React.FC<WeightForecastProps> = ({ days, settings, onOpenSettings }) => {
+const WeightForecast: React.FC<WeightForecastProps> = ({ insight, onOpenSettings }) => {
   const today = todayIso();
-  const profile = { heightCm: settings.heightCm, birthDate: settings.birthDate, sex: settings.sex };
   const [showHow, setShowHow] = React.useState(false);
 
-  const model = React.useMemo(() => {
-    if (!profileComplete(profile)) return null;
-    const weighIns: WeighIn[] = Object.values(days)
-      .filter(d => d.weight !== null && d.date <= today)
-      .map(d => ({ date: d.date, weight: d.weight as number }))
-      .sort((a, b) => a.date.localeCompare(b.date));
-    if (weighIns.length === 0) return { weighIns };
-
-    const loggedDates = Object.values(days).filter(d => d.items.length > 0).map(d => d.date);
-    const raw = (date: string) => ((days[date]?.items.length ?? 0) > 0 ? dayTotal(days[date]) : null);
-    const limitDaily = settings.weeklyLimit / 7;
-    const intake = makeIntake(raw, loggedDates, limitDaily || 2200);
-    const fit = fitModel(weighIns, intake, profile, today);
-
-    // The last two weeks' logged average: where you're heading at your current pace.
-    const recent = Array.from({ length: 14 }, (_, i) => raw(shift(today, -1 - i))).filter((v): v is number => v !== null);
-    const paceDaily = recent.length >= 3 ? recent.reduce((s, v) => s + v, 0) / recent.length : null;
-
-    const monthEnd = shift(monthOf(settings.cycleStart, today).end, 1);
-    const until = daysBetween(today, monthEnd) >= 10 ? monthEnd : shift(today, 28);
-    const plan = limitDaily || paceDaily || 2200;
-    const points = forecast(intake, profile, fit, today, until, plan);
-    const pace = paceDaily ? forecast(intake, profile, fit, today, until, paceDaily) : null;
-    const now = points.find(p => p.date === today) ?? points[points.length - 1];
-    const burn = burnToday(now.mean, profile, fit, today);
-    const rms = fit.checks.length >= 3
-      ? Math.sqrt(fit.checks.reduce((s, c) => s + (c.actual - c.predicted) ** 2, 0) / fit.checks.length)
-      : null;
-    return { weighIns, fit, points, pace, now, burn, rms, until, plan, paceDaily, limitDaily };
-  }, [days, settings, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const model = insight;
 
   if (!model) {
     return (
