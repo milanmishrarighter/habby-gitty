@@ -1,4 +1,5 @@
 import React from "react";
+import { useBackToClose } from "../lib/back";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -10,6 +11,7 @@ interface ConfirmDialogProps {
 }
 
 const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ open, title, message, confirmLabel, onConfirm, onCancel }) => {
+  useBackToClose(open, onCancel);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 px-5 pb-8 anim-fade-up" onClick={onCancel}>

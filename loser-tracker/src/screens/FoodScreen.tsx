@@ -13,6 +13,7 @@ import { parseBestMatch, ParsedCommand } from "../lib/voice";
 import { useVoice } from "../lib/useVoice";
 import VoiceNotes from "../components/VoiceNotes";
 import MaintenanceStrip from "../components/MaintenanceStrip";
+import QuickAddSheet, { QuickPick } from "../components/QuickAddSheet";
 import { Maintenance } from "../lib/maintenance";
 
 interface FoodScreenProps {
@@ -63,16 +64,27 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
   // Collapsed unless the day is already marked missed, so that switch stays reachable.
   const [showExtras, setShowExtras] = React.useState(!!guess);
 
-  // How many times each food has been logged, so the usual ones come first.
-  const frequency = React.useMemo(() => {
-    const counts: Record<string, number> = {};
+  const [showQuickAdd, setShowQuickAdd] = React.useState(false);
+
+  // How often each food was logged in the last 15 days (the usuals come
+  // first), with the all-time count to break ties.
+  const { recent, allTime } = React.useMemo(() => {
+    const recent: Record<string, number> = {};
+    const allTime: Record<string, number> = {};
+    const since = shift(todayIso(), -14);
     Object.values(days).forEach(d => d.items.forEach(item => {
       if (item.guess) return;
       const key = item.foodName.trim().toLowerCase();
-      counts[key] = (counts[key] || 0) + 1;
+      allTime[key] = (allTime[key] || 0) + 1;
+      if (d.date >= since && d.date <= todayIso()) recent[key] = (recent[key] || 0) + 1;
     }));
-    return counts;
+    return { recent, allTime };
   }, [days]);
+  const byUsual = React.useCallback((a: SavedFood, b: SavedFood) => {
+    const ka = a.name.toLowerCase(), kb = b.name.toLowerCase();
+    return (recent[kb] || 0) - (recent[ka] || 0) || (allTime[kb] || 0) - (allTime[ka] || 0) || a.name.localeCompare(b.name);
+  }, [recent, allTime]);
+  const usualFoods = React.useMemo(() => savedFoods.slice().sort(byUsual), [savedFoods, byUsual]);
 
   React.useEffect(() => {
     setHeard(null);
@@ -81,11 +93,24 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
 
   const suggestions = React.useMemo(() => {
     const q = food.trim().toLowerCase();
-    const list = (q ? savedFoods.filter(f => f.name.toLowerCase().includes(q)) : savedFoods)
-      .slice()
-      .sort((a, b) => (frequency[b.name.toLowerCase()] || 0) - (frequency[a.name.toLowerCase()] || 0) || a.name.localeCompare(b.name));
-    return list.slice(0, q ? 6 : 15);
-  }, [food, savedFoods, frequency]);
+    return usualFoods.filter(f => f.name.toLowerCase().includes(q)).slice(0, 6);
+  }, [food, usualFoods]);
+
+  /** Adds everything from the quick-add tray, one entry per serving. */
+  const addPicks = async (picks: QuickPick[]) => {
+    const added = picks.flatMap(p => Array.from({ length: p.count }, () => makeItem(p.name, p.calories)));
+    setBusy(true);
+    const ok = await onSaveItems(date, [...day.items.filter(i => !i.guess), ...added]);
+    setBusy(false);
+    if (!ok) return false;
+    tap();
+    // A changed calorie figure becomes the saved one for next time.
+    picks
+      .filter(p => savedFoods.find(f => f.name === p.name)?.calories !== p.calories)
+      .forEach(p => onRememberFood(p.name, p.calories));
+    notify(`Added ${added.length} item${added.length === 1 ? "" : "s"}`);
+    return true;
+  };
 
   const addItem = async (name: string, amount: number, remember: boolean) => {
     setBusy(true);
@@ -278,22 +303,30 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
             </div>
           </div>
 
-          {/* Saved foods, one tap to fill */}
-          {savedFoods.length > 0 && !food.trim() && (
-            <div className="-mx-5 px-5 flex gap-2 overflow-x-auto no-scrollbar">
-              {suggestions.map(s => (
-                <button
-                  key={s.id}
-                  onClick={() => { setFood(s.name); setCalories(String(s.calories)); }}
-                  className="shrink-0 rounded-full border border-line bg-card px-4 py-2 text-xs active:scale-95 transition"
-                >
-                  {s.name} · {kcal(s.calories)}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Quick add: pick several usual foods at once */}
+          <button
+            onClick={() => setShowQuickAdd(true)}
+            className="w-full card px-5 py-4 flex items-center gap-4 text-left active:scale-[0.99] transition"
+          >
+            <span className="shrink-0 w-11 h-11 rounded-full bg-ink text-bg flex items-center justify-center text-xl">+</span>
+            <span className="min-w-0">
+              <span className="block text-sm">Quick add</span>
+              <span className="block text-xs text-mute truncate">
+                {usualFoods.length ? usualFoods.slice(0, 3).map(f => f.name).join(" · ") : "Your saved foods, in a few taps"}
+              </span>
+            </span>
+          </button>
         </>
       )}
+
+      <QuickAddSheet
+        open={showQuickAdd}
+        date={date}
+        foods={usualFoods}
+        recent={recent}
+        onAdd={addPicks}
+        onClose={() => setShowQuickAdd(false)}
+      />
 
       {/* The day's items */}
       <div>

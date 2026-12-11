@@ -9,6 +9,7 @@ import { currentFines, settleFines } from "./lib/fineRunner";
 import { rupees } from "./lib/format";
 import { todayIso } from "./lib/dates";
 import { useKeyboard } from "./lib/useKeyboard";
+import { closeTopLayer } from "./lib/back";
 import { computeWeightInsight, learnedBurn } from "./lib/weightInsight";
 import { effectiveMaintenance } from "./lib/maintenance";
 import Toasts, { useToasts } from "./components/Toast";
@@ -91,6 +92,7 @@ const App: React.FC = () => {
   React.useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const handle = NativeApp.addListener("backButton", () => {
+      if (closeTopLayer()) return;
       if (showSettings) setShowSettings(false);
       else if (tab !== "food") setTab("food");
       else NativeApp.exitApp();
