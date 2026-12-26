@@ -12,6 +12,7 @@ import { pretty, shift, todayIso } from "../lib/dates";
 import { parseBestMatch, ParsedCommand } from "../lib/voice";
 import { useVoice } from "../lib/useVoice";
 import VoiceNotes from "../components/VoiceNotes";
+import TextNotes from "../components/TextNotes";
 import MaintenanceStrip from "../components/MaintenanceStrip";
 import QuickAddSheet, { QuickPick } from "../components/QuickAddSheet";
 import { Maintenance } from "../lib/maintenance";
@@ -248,6 +249,7 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
 
       {/* Voice notes: record now, log later. Shown on missed days too. */}
       <VoiceNotes date={date} autoStartToken={recordToken} notify={notify} />
+      <TextNotes date={date} notify={notify} />
 
       {!guess && (
         <>
