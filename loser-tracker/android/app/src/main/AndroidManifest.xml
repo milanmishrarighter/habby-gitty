@@ -41,6 +41,28 @@
             android:taskAffinity=".record"
             android:theme="@style/RecordPanel" />
 
+        <!-- Takes a photo straight from the camera widget, without bringing up the app. -->
+        <activity
+            android:name=".CaptureActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=".capture"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <receiver
+            android:name=".PhotoWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_photo_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/photo_widget_info" />
+        </receiver>
+
         <receiver
             android:name=".RecordWidgetProvider"
             android:exported="false"

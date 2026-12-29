@@ -9,4 +9,6 @@
     <string name="record_title">Recording</string>
     <string name="record_save">Save</string>
     <string name="record_delete">Delete</string>
+    <string name="widget_photo_label">Take a food photo</string>
+    <string name="widget_photo_description">Tap to photograph what you ate</string>
 </resources>

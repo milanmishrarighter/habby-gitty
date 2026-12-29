@@ -6,10 +6,11 @@ import { TextNote, deleteNote, notesFor, saveNote } from "../lib/textNotes";
 interface TextNotesProps {
   date: string;
   notify: (text: string, tone?: "ok" | "error") => void;
+  onCount?: (count: number) => void;
 }
 
 /** A free text box for things to remember, saved on the phone against the date. */
-const TextNotes: React.FC<TextNotesProps> = ({ date, notify }) => {
+const TextNotes: React.FC<TextNotesProps> = ({ date, notify, onCount }) => {
   const [notes, setNotes] = React.useState<TextNote[]>([]);
   const [draft, setDraft] = React.useState("");
   const [editing, setEditing] = React.useState<TextNote | null>(null);
@@ -20,6 +21,8 @@ const TextNotes: React.FC<TextNotesProps> = ({ date, notify }) => {
     setEditing(null);
     notesFor(date).then(setNotes).catch(err => notify(`Couldn't load notes: ${err}`, "error"));
   }, [date, notify]);
+
+  React.useEffect(() => { onCount?.(notes.length); }, [notes.length, onCount]);
 
   const save = async () => {
     const text = draft.trim();
@@ -47,11 +50,8 @@ const TextNotes: React.FC<TextNotesProps> = ({ date, notify }) => {
   };
 
   return (
-    <div className="card p-4 space-y-3">
-      <div className="flex items-baseline justify-between">
-        <p className="text-sm">Text note</p>
-        <p className="text-[10px] text-mute">kept on this phone only</p>
-      </div>
+    <div className="space-y-3">
+      <p className="text-sm">Text note</p>
       <textarea
         className="field min-h-[76px] text-sm resize-none"
         placeholder="Type anything to remember…"

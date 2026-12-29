@@ -12,6 +12,7 @@ interface VoiceNotesProps {
   /** Changes whenever recording should start by itself (the home-screen widget). */
   autoStartToken: number;
   notify: (text: string, tone?: "ok" | "error") => void;
+  onCount?: (count: number) => void;
 }
 
 const clock = (ms: number) => {
@@ -23,7 +24,7 @@ const clock = (ms: number) => {
  * Quick voice notes of what you ate, saved on the phone against the date, to
  * listen back to later and turn into entries.
  */
-const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify }) => {
+const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify, onCount }) => {
   const recorder = useRecorder();
   const [notes, setNotes] = React.useState<Recording[]>([]);
   // The note being played: where it is (0..1) and whether it is paused there.
@@ -37,6 +38,7 @@ const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify })
     recordingsFor(date).then(setNotes).catch(err => notify(`Couldn't load notes: ${err}`, "error"));
   }, [date, notify]);
   React.useEffect(reload, [reload]);
+  React.useEffect(() => { onCount?.(notes.length); }, [notes.length, onCount]);
 
   // Pull in notes recorded from the widget: on open and whenever the app comes back.
   React.useEffect(() => {
@@ -138,7 +140,7 @@ const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify })
   const active = recorder.state !== "idle";
 
   return (
-    <div className="card p-4 space-y-3">
+    <div className="space-y-3">
       {!active ? (
         <div className="flex items-center gap-4">
           <button onClick={start} className="shrink-0 w-14 h-14 rounded-full bg-ink flex items-center justify-center active:scale-95 transition" aria-label="Record a voice note">
@@ -146,7 +148,7 @@ const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify })
           </button>
           <div className="min-w-0">
             <p className="text-sm">Voice note</p>
-            <p className="text-xs text-mute mt-0.5">Record what you ate now, log it later. Kept on this phone only.</p>
+            <p className="text-xs text-mute mt-0.5">Record what you ate now, log it later.</p>
           </div>
         </div>
       ) : (

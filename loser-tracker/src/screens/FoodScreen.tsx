@@ -11,8 +11,7 @@ import { kcal, rupees, signed, STANDING_COLOR, STANDING_TEXT } from "../lib/form
 import { pretty, shift, todayIso } from "../lib/dates";
 import { parseBestMatch, ParsedCommand } from "../lib/voice";
 import { useVoice } from "../lib/useVoice";
-import VoiceNotes from "../components/VoiceNotes";
-import TextNotes from "../components/TextNotes";
+import NotesPanel from "../components/NotesPanel";
 import MaintenanceStrip from "../components/MaintenanceStrip";
 import QuickAddSheet, { QuickPick } from "../components/QuickAddSheet";
 import { Maintenance } from "../lib/maintenance";
@@ -247,9 +246,8 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
         <button onClick={() => onDateChange(shift(date, 1))} disabled={isToday} className="w-11 h-11 rounded-full bg-card border border-line text-lg active:scale-95 transition disabled:opacity-30" aria-label="Next day">›</button>
       </div>
 
-      {/* Voice notes: record now, log later. Shown on missed days too. */}
-      <VoiceNotes date={date} autoStartToken={recordToken} notify={notify} />
-      <TextNotes date={date} notify={notify} />
+      {/* Notes: voice, text and photos for the day. Shown on missed days too. */}
+      <NotesPanel date={date} recordToken={recordToken} notify={notify} />
 
       {!guess && (
         <>
