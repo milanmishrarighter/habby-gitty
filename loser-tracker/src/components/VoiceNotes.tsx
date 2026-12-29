@@ -26,7 +26,8 @@ const clock = (ms: number) => {
 const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify }) => {
   const recorder = useRecorder();
   const [notes, setNotes] = React.useState<Recording[]>([]);
-  const [playing, setPlaying] = React.useState<{ id: string; progress: number } | null>(null);
+  // The note being played: where it is (0..1) and whether it is paused there.
+  const [playing, setPlaying] = React.useState<{ id: string; progress: number; paused: boolean } | null>(null);
   const [toDelete, setToDelete] = React.useState<Recording | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   // The date a recording started on, so changing dates mid-recording can't move it.
@@ -87,16 +88,42 @@ const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify })
     }
   };
 
-  const togglePlay = (note: Recording) => {
-    if (playing?.id === note.id) return stopPlayback();
+  /** Starts a note from `fraction` of the way in (0 = the beginning). */
+  const startPlayback = (note: Recording, fraction = 0) => {
     stopPlayback();
     const url = URL.createObjectURL(note.audio);
     const audio = new Audio(url);
     audioRef.current = audio;
     // Recorded files often carry no duration, so progress uses the one saved.
-    audio.ontimeupdate = () => setPlaying({ id: note.id, progress: Math.min(1, (audio.currentTime * 1000) / note.durationMs) });
-    audio.onended = () => { URL.revokeObjectURL(url); setPlaying(null); };
-    audio.play().then(() => setPlaying({ id: note.id, progress: 0 })).catch(err => notify(`Couldn't play: ${err}`, "error"));
+    const progressOf = () => Math.min(1, (audio.currentTime * 1000) / note.durationMs);
+    audio.ontimeupdate = () => setPlaying(prev => (prev?.id === note.id ? { ...prev, progress: progressOf() } : prev));
+    audio.onended = () => { URL.revokeObjectURL(url); if (audioRef.current === audio) { audioRef.current = null; setPlaying(null); } };
+    if (fraction > 0) audio.currentTime = (fraction * note.durationMs) / 1000;
+    audio.play()
+      .then(() => setPlaying({ id: note.id, progress: fraction, paused: false }))
+      .catch(err => notify(`Couldn't play: ${err}`, "error"));
+  };
+
+  /** Play, pause, or resume from where it was paused. */
+  const togglePlay = (note: Recording) => {
+    const audio = audioRef.current;
+    if (playing?.id !== note.id || !audio) return startPlayback(note);
+    if (playing.paused) {
+      audio.play().then(() => setPlaying(prev => (prev ? { ...prev, paused: false } : prev)));
+    } else {
+      audio.pause();
+      setPlaying(prev => (prev ? { ...prev, paused: true } : prev));
+    }
+  };
+
+  /** Tapping the waveform jumps to that point, playing or paused. */
+  const seek = (note: Recording, event: React.MouseEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const fraction = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    const audio = audioRef.current;
+    if (playing?.id !== note.id || !audio) return startPlayback(note, fraction);
+    audio.currentTime = (fraction * note.durationMs) / 1000;
+    setPlaying(prev => (prev ? { ...prev, progress: fraction } : prev));
   };
 
   const confirmDelete = async () => {
@@ -144,17 +171,30 @@ const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify })
       {notes.length > 0 && (
         <ul className="space-y-2 pt-1">
           {notes.map(note => {
-            const isPlaying = playing?.id === note.id;
+            const active = playing?.id === note.id ? playing : null;
             return (
-              <li key={note.id} className="flex items-center gap-3 rounded-2xl bg-card2 px-3 py-2.5 anim-slide-in">
-                <Waveform peaks={note.peaks} bars={36} height={28} progress={isPlaying ? playing!.progress : -1} className="flex-1 min-w-0" />
-                <span className="text-[11px] text-mute tabular-nums shrink-0">{clock(note.durationMs)}</span>
+              <li key={note.id} className="flex items-center gap-2.5 rounded-2xl bg-card2 px-3 py-2.5 anim-slide-in">
+                <div className="flex-1 min-w-0 overflow-hidden cursor-pointer" onClick={e => seek(note, e)} role="slider" aria-label="Jump to a point in the recording" aria-valuenow={Math.round((active?.progress ?? 0) * 100)}>
+                  <Waveform peaks={note.peaks} bars={26} height={28} progress={active ? active.progress : -1} />
+                </div>
+                <span className="text-[11px] text-mute tabular-nums shrink-0">
+                  {active ? clock(active.progress * note.durationMs) : clock(note.durationMs)}
+                </span>
+                {active && (
+                  <button
+                    onClick={stopPlayback}
+                    className="shrink-0 w-9 h-9 rounded-full border border-line text-ink flex items-center justify-center active:scale-95 transition anim-pop"
+                    aria-label="Stop"
+                  >
+                    <StopIcon />
+                  </button>
+                )}
                 <button
                   onClick={() => togglePlay(note)}
                   className="shrink-0 w-9 h-9 rounded-full bg-ink text-bg flex items-center justify-center active:scale-95 transition"
-                  aria-label={isPlaying ? "Stop playing" : "Play"}
+                  aria-label={active && !active.paused ? "Pause" : active ? "Resume" : "Play"}
                 >
-                  {isPlaying ? <StopIcon /> : <PlayIcon />}
+                  {active && !active.paused ? <PauseIcon /> : <PlayIcon />}
                 </button>
                 <button
                   onClick={() => setToDelete(note)}
@@ -190,6 +230,9 @@ export const MicIcon: React.FC<{ className?: string }> = ({ className }) => (
 
 const PlayIcon = () => (
   <svg viewBox="0 0 24 24" className="w-4 h-4 ml-0.5" fill="currentColor"><path d="M7 5.5v13l11-6.5z" /></svg>
+);
+const PauseIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2" /><rect x="13.5" y="5" width="4" height="14" rx="1.2" /></svg>
 );
 const StopIcon = () => (
   <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
