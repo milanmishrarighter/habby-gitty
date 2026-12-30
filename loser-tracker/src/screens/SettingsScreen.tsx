@@ -2,6 +2,7 @@ import React from "react";
 import { EMAIL_TAGS, LoserSettings } from "../lib/settings";
 import { kcal } from "../lib/format";
 import { pretty, weekday } from "../lib/dates";
+import RemindersCard from "../components/RemindersCard";
 
 interface SettingsScreenProps {
   settings: LoserSettings;
@@ -161,6 +162,8 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ settings, habbyEmails, 
       </section>
 
       <button className="btn-ink w-full" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save settings"}</button>
+
+      <RemindersCard notify={notify} />
 
       <section className="card p-5 flex items-center justify-between gap-3">
         <span className="text-xs text-mute truncate">{userEmail}</span>
