@@ -41,6 +41,7 @@ const App: React.FC = () => {
   const [date, setDate] = React.useState(todayIso());
   const { toasts, show } = useToasts();
   const keyboardHeight = useKeyboard();
+  const [headerSlot, setHeaderSlot] = React.useState<HTMLElement | null>(null);
   const [recordToken, setRecordToken] = React.useState(0);
 
   // The home-screen widget opens losertracker://record: go to today and record.
@@ -156,7 +157,9 @@ const App: React.FC = () => {
     <div className="min-h-screen flex flex-col">
       <header className="safe-top px-5 pb-4 flex items-center justify-between sticky top-0 z-30 bg-bg/90 backdrop-blur">
         <span className="w-10" />
-        <h1 className="text-sm tracking-[0.2em] lowercase">{showSettings ? "settings" : "loser tracker"}</h1>
+        <div ref={setHeaderSlot} className="relative flex-1 h-10 flex items-center justify-center">
+          <h1 className="text-sm tracking-[0.2em] lowercase">{showSettings ? "settings" : "loser tracker"}</h1>
+        </div>
         <button
           onClick={() => setShowSettings(open => !open)}
           className="w-10 h-10 rounded-full flex items-center justify-center active:bg-card transition"
@@ -201,6 +204,7 @@ const App: React.FC = () => {
                 onOpenSettings={() => setShowSettings(true)}
                 recordToken={recordToken}
                 maintenance={maintenance}
+                headerSlot={headerSlot}
               />
             )}
             {tab === "history" && (

@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { format } from "date-fns";
 import { App as NativeApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
@@ -85,7 +86,7 @@ const PhotoNotes: React.FC<PhotoNotesProps> = ({ date, notify, onCount }) => {
         </div>
       )}
 
-      {viewing && (
+      {viewing && createPortal(
         <div className="fixed inset-0 z-50 bg-black flex flex-col anim-fade-up safe-top safe-bottom">
           <div className="flex items-center justify-between px-5 py-3">
             <span className="text-sm text-mute">{format(new Date(viewing.createdAt), "EEE d MMM · h:mm a")}</span>
@@ -97,7 +98,8 @@ const PhotoNotes: React.FC<PhotoNotesProps> = ({ date, notify, onCount }) => {
           <div className="px-5 py-4">
             <button className="btn w-full bg-card border border-line text-over" onClick={() => setToDelete(viewing)}>Delete photo</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       <ConfirmDialog

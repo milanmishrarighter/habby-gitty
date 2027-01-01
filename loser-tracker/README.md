@@ -5,7 +5,7 @@ project and login.
 
 ## Install
 
-Download `release/loser-tracker-1.9.0.apk` on the phone and open it. Android
+Download `release/loser-tracker-1.10.0.apk` on the phone and open it. Android
 will ask to allow installing apps from your browser or file manager the first
 time. Later versions install over the top and keep you signed in.
 
@@ -45,6 +45,13 @@ days with nearby averages at higher uncertainty, and picks the weigh-in noise
 by likelihood around a ±0.6 kg prior. The Body tab shows today's expected
 weight, the model's one-step guesses against each weigh-in, and a forecast
 band to the end of the month at your weekly limit and at your recent pace.
+
+## Reading voice notes
+
+`src/lib/transcriber.worker.ts` runs Whisper base on the phone. The model
+(77 MB) is fetched once from Hugging Face when asked for and then works
+offline; audio never leaves the phone. Saved food names are given to it as a
+hint, and `src/lib/foodMatch.ts` finds them in the text by spelling and sound.
 
 ## Build
 

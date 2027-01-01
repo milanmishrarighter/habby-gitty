@@ -1,7 +1,11 @@
 import React from "react";
 import Waveform from "./Waveform";
 import ConfirmDialog from "./ConfirmDialog";
-import { Recording, deleteRecording, importWidgetNotes, recordingsFor, saveRecording } from "../lib/recordings";
+import NoteTranscript from "./NoteTranscript";
+import { QuickPick } from "./QuickAddSheet";
+import { SavedFood } from "../lib/data";
+import { Recording, deleteRecording, importWidgetNotes, recordingsFor, saveRecording, updateRecording } from "../lib/recordings";
+import { MODEL_SIZE, prepareTranscription, transcribe, transcriptionReady } from "../lib/transcribe";
 import { App as NativeApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { useRecorder } from "../lib/useRecorder";
@@ -13,6 +17,9 @@ interface VoiceNotesProps {
   autoStartToken: number;
   notify: (text: string, tone?: "ok" | "error") => void;
   onCount?: (count: number) => void;
+  foods: SavedFood[];
+  /** Adds a food heard in a note to the day. Missing when the day can't take items. */
+  onAddFood?: (pick: QuickPick) => Promise<boolean>;
 }
 
 const clock = (ms: number) => {
@@ -24,7 +31,7 @@ const clock = (ms: number) => {
  * Quick voice notes of what you ate, saved on the phone against the date, to
  * listen back to later and turn into entries.
  */
-const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify, onCount }) => {
+const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify, onCount, foods, onAddFood }) => {
   const recorder = useRecorder();
   const [notes, setNotes] = React.useState<Recording[]>([]);
   // The note being played: where it is (0..1) and whether it is paused there.
@@ -48,6 +55,47 @@ const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify, o
     const handle = NativeApp.addListener("appStateChange", state => { if (state.isActive) pull(); });
     return () => { handle.then(h => h.remove()); };
   }, [reload]);
+
+  // Turning notes into text. The speech model is downloaded once, when asked
+  // for; after that every note is read by itself, one at a time.
+  const [canRead, setCanRead] = React.useState(transcriptionReady);
+  const [download, setDownload] = React.useState<number | null>(null);
+  const [failed, setFailed] = React.useState<string[]>([]);
+  const [readingId, setReadingId] = React.useState<string | null>(null);
+
+  const replaceNote = (next: Recording | null) => {
+    if (next) setNotes(prev => prev.map(n => (n.id === next.id ? next : n)));
+  };
+
+  const unread = notes.find(n => n.transcript === undefined && !failed.includes(n.id));
+  React.useEffect(() => {
+    if (!canRead || readingId || !unread || recorder.state !== "idle") return;
+    setReadingId(unread.id);
+    transcribe(unread.audio, foods.map(f => f.name))
+      .then(text => updateRecording(unread.id, () => ({ transcript: text })))
+      .then(replaceNote)
+      .catch(err => { console.error("Couldn't read a voice note:", err); setFailed(prev => [...prev, unread.id]); })
+      .finally(() => setReadingId(null));
+  }, [canRead, readingId, unread, recorder.state]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const turnOnReading = async () => {
+    setDownload(0);
+    try {
+      await prepareTranscription(setDownload);
+      setCanRead(true);
+    } catch (err) {
+      console.error("Speech model download failed:", err);
+      notify("The download didn't finish. Check your connection and try again.", "error");
+    } finally {
+      setDownload(null);
+    }
+  };
+
+  const addFood = async (note: Recording, heard: QuickPick) => {
+    if (!onAddFood || !(await onAddFood(heard))) return false;
+    replaceNote(await updateRecording(note.id, current => ({ logged: [...new Set([...(current.logged ?? []), heard.name])] })));
+    return true;
+  };
 
   const stopPlayback = () => {
     audioRef.current?.pause();
@@ -170,12 +218,29 @@ const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify, o
         </div>
       )}
 
+      {notes.length > 0 && !canRead && (
+        download === null ? (
+          <button onClick={turnOnReading} className="w-full rounded-2xl bg-card2 px-4 py-3 text-left active:scale-[0.99] transition">
+            <span className="block text-sm">Read notes as text</span>
+            <span className="block text-xs text-mute mt-0.5">One {MODEL_SIZE} download, then it works offline.</span>
+          </button>
+        ) : (
+          <div className="rounded-2xl bg-card2 px-4 py-3">
+            <p className="text-sm">{download < 1 ? `Downloading… ${Math.round(download * 100)}%` : "Getting ready…"}</p>
+            <div className="mt-2 h-1.5 rounded-full bg-bg overflow-hidden">
+              <div className="h-full rounded-full bg-good transition-all duration-300" style={{ width: `${download * 100}%` }} />
+            </div>
+          </div>
+        )
+      )}
+
       {notes.length > 0 && (
         <ul className="space-y-2 pt-1">
           {notes.map(note => {
             const active = playing?.id === note.id ? playing : null;
             return (
-              <li key={note.id} className="flex items-center gap-2.5 rounded-2xl bg-card2 px-3 py-2.5 anim-slide-in">
+              <li key={note.id} className="rounded-2xl bg-card2 px-3 py-2.5 space-y-3 anim-slide-in">
+                <div className="flex items-center gap-2.5">
                 <div className="flex-1 min-w-0 overflow-hidden cursor-pointer" onClick={e => seek(note, e)} role="slider" aria-label="Jump to a point in the recording" aria-valuenow={Math.round((active?.progress ?? 0) * 100)}>
                   <Waveform peaks={note.peaks} bars={26} height={28} progress={active ? active.progress : -1} />
                 </div>
@@ -205,6 +270,18 @@ const VoiceNotes: React.FC<VoiceNotesProps> = ({ date, autoStartToken, notify, o
                 >
                   <TrashIcon />
                 </button>
+                </div>
+                {note.transcript !== undefined ? (
+                  <div className="px-1 pb-1">
+                    <NoteTranscript text={note.transcript} foods={foods} logged={note.logged ?? []} onAdd={onAddFood && (pick => addFood(note, pick))} />
+                  </div>
+                ) : failed.includes(note.id) ? (
+                  <button className="px-1 pb-1 text-xs text-mute underline underline-offset-4" onClick={() => setFailed(prev => prev.filter(id => id !== note.id))}>
+                    Couldn't read this one. Try again
+                  </button>
+                ) : canRead ? (
+                  <p className="px-1 pb-1 text-xs text-mute anim-blink">{readingId === note.id ? "Reading…" : "Waiting to be read…"}</p>
+                ) : null}
               </li>
             );
           })}

@@ -2,11 +2,15 @@ import React from "react";
 import VoiceNotes from "./VoiceNotes";
 import TextNotes from "./TextNotes";
 import PhotoNotes from "./PhotoNotes";
+import { QuickPick } from "./QuickAddSheet";
+import { SavedFood } from "../lib/data";
 
 interface NotesPanelProps {
   date: string;
   recordToken: number;
   notify: (text: string, tone?: "ok" | "error") => void;
+  foods: SavedFood[];
+  onAddFood?: (pick: QuickPick) => Promise<boolean>;
 }
 
 /**
@@ -14,7 +18,7 @@ interface NotesPanelProps {
  * The sections stay mounted while it's closed, so notes from the widgets are
  * still brought in and counted on the header.
  */
-const NotesPanel: React.FC<NotesPanelProps> = ({ date, recordToken, notify }) => {
+const NotesPanel: React.FC<NotesPanelProps> = ({ date, recordToken, notify, foods, onAddFood }) => {
   const [open, setOpen] = React.useState(false);
   const [voice, setVoice] = React.useState(0);
   const [text, setText] = React.useState(0);
@@ -45,7 +49,7 @@ const NotesPanel: React.FC<NotesPanelProps> = ({ date, recordToken, notify }) =>
         <span className={`shrink-0 text-mute transition-transform duration-300 ${open ? "rotate-180" : ""}`}>⌄</span>
       </button>
       <div className={open ? "px-4 pb-4 space-y-4 anim-fade-up" : "hidden"}>
-        <VoiceNotes date={date} autoStartToken={recordToken} notify={notify} onCount={setVoice} />
+        <VoiceNotes date={date} autoStartToken={recordToken} notify={notify} onCount={setVoice} foods={foods} onAddFood={onAddFood} />
         <div className="h-px bg-line" />
         <TextNotes date={date} notify={notify} onCount={setText} />
         <div className="h-px bg-line" />

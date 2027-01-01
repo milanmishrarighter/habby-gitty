@@ -3,6 +3,8 @@ import { evaluateFines, monthResult } from "../src/lib/fines";
 import { parseCommand, parseNumber } from "../src/lib/voice";
 import { monthOf, weekOf, monthIndexOf } from "../src/lib/cycles";
 import { bmr, fitModel, forecast, makeIntake, simulate, Profile, WeighIn } from "../src/lib/weightModel";
+import { hasSpeech, splitAudio } from "../src/lib/speech";
+import { matchFoods } from "../src/lib/foodMatch";
 import { shift } from "../src/lib/dates";
 import { maintenanceGap, effectiveMaintenance } from "../src/lib/maintenance";
 
@@ -127,6 +129,47 @@ const runScenario = (trueCorrection: number, noise: number, logEvery: number) =>
   assert.deepEqual(effectiveMaintenance(0, 2550), { perDay: 2550, source: "learned" });
   assert.deepEqual(effectiveMaintenance(2300, 2550), { perDay: 2300, source: "set" });
   assert.equal(effectiveMaintenance(0, null), null);
+}
+
+// --- Foods in a transcript -------------------------------------------------------
+// The transcripts are what Whisper really wrote for spoken test phrases.
+{
+  const foods = Object.entries({
+    "Masala dosa": 420, "Filter coffee": 90, "Paneer roll": 520, Roti: 120, "Dal tadka": 250, Rice: 200, Curd: 100,
+    Poha: 300, Chai: 90, "Chicken biryani": 780, "Gulab jamun": 150, Dal: 180, "Egg bhurji": 280, Banana: 105, Pizza: 800, Milk: 120,
+  }).map(([name, calories]) => ({ name, calories }));
+  const found = (said: string) => matchFoods(said, foods).map(m => `${m.count} ${m.food.name}`).join(", ");
+  assert.equal(found("I had two mazala dosas and one filter coffee."), "2 Masala dosa, 1 Filter coffee");
+  assert.equal(found("I had two Missaladosis and one filter coffee."), "2 Masala dosa, 1 Filter coffee");
+  assert.equal(found("Lunch was three rotis, Dal Tatka, some rice and a bowl of curd."), "3 Roti, 1 Dal tadka, 1 Rice, 1 Curd");
+  assert.equal(found("Eat Poa and Chai in the morning."), "1 Poha, 1 Chai");
+  assert.equal(found("Chicken Biryani and a Golab Jamun after dinner"), "1 Chicken biryani, 1 Gulab jamun");
+  assert.equal(found("Lunch was 3 Roti's Dal Terka and Rice."), "3 Roti, 1 Dal tadka, 1 Rice");
+  assert.equal(found("Blanche's three-roadies, Dal tadka, some rice, and a bowl of curd."), "3 Roti, 1 Dal tadka, 1 Rice, 1 Curd");
+  for (const talk of ["I rode my bike and wrote a long report", "It was a nice day, I had a tall glass of water", "Call mom back about the trip at noon"]) {
+    assert.equal(found(talk), "", talk);
+  }
+  // Calories that were said win over the saved ones, and aren't read as servings.
+  assert.deepEqual(matchFoods("Add 300 calories for panier roll.", foods).map(m => [m.food.name, m.count, m.calories]), [["Paneer roll", 1, 300]]);
+  // Part of a name is enough; unrelated talk finds nothing.
+  assert.equal(matchFoods("one dosa", foods)[0].food.name, "Masala dosa");
+  assert.equal(found("Remember to call the office tomorrow about the meeting"), "");
+  assert.equal(found(""), "");
+}
+
+// --- Speech check and cutting -----------------------------------------------------
+{
+  const make = (seconds: number, level: (t: number) => number) =>
+    Float32Array.from({ length: seconds * 16000 }, (_, i) => level(i / 16000) * Math.sin(i * 0.3) * (0.7 + 0.3 * rand()));
+  const talking = (t: number) => (t % 1 < 0.6 ? 0.12 : 0.004); // words with gaps
+  assert.equal(hasSpeech(make(3, talking)), true);
+  assert.equal(hasSpeech(make(3, () => 0.001)), false); // silence
+  assert.equal(hasSpeech(make(3, () => 0.08)), false);  // a steady fan
+  const long = make(70, talking);
+  const pieces = splitAudio(long);
+  assert.equal(pieces.reduce((s, p) => s + p.length, 0), long.length); // nothing lost
+  assert.ok(pieces.length === 3 && pieces.every(p => p.length <= 28 * 16000));
+  assert.ok((pieces[0].length / 16000) % 1 >= 0.6); // cut in a gap, not a word
 }
 
 console.log("All tests passed");

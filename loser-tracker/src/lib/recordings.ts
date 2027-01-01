@@ -11,6 +11,8 @@ export interface Recording {
   peaks: number[];     // 0..1 loudness samples, for drawing the waveform
   mimeType: string;
   audio: Blob;
+  transcript?: string; // what was said; "" when nothing could be made out
+  logged?: string[];   // foods already added from this note
 }
 
 const DB_NAME = "loser-tracker";
@@ -49,6 +51,14 @@ export const recordingCounts = async (): Promise<Record<string, number>> => {
 };
 
 export const saveRecording = (recording: Recording) => run("readwrite", store => store.put(recording));
+/** Changes part of a stored note. Null if it has been deleted meanwhile, which it then stays. */
+export const updateRecording = async (id: string, change: (current: Recording) => Partial<Recording>): Promise<Recording | null> => {
+  const current = await run<Recording | undefined>("readonly", store => store.get(id));
+  if (!current) return null;
+  const next = { ...current, ...change(current) };
+  await saveRecording(next);
+  return next;
+};
 export const deleteRecording = (id: string) => run("readwrite", store => store.delete(id));
 
 /**

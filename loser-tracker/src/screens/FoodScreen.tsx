@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
 import AnimatedNumber from "../components/AnimatedNumber";
@@ -30,12 +31,14 @@ interface FoodScreenProps {
   /** Bumped when the home-screen widget asks for a recording. */
   recordToken: number;
   maintenance: Maintenance | null;
+  /** Where the counts go in the header once the big ones scroll away. */
+  headerSlot: HTMLElement | null;
 }
 
 const tap = () => { if (Capacitor.isNativePlatform()) Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined); };
 
 const FoodScreen: React.FC<FoodScreenProps> = ({
-  date, onDateChange, days, onSaveItems, savedFoods, onRememberFood, settings, pending, notify, onOpenSettings, recordToken, maintenance,
+  date, onDateChange, days, onSaveItems, savedFoods, onRememberFood, settings, pending, notify, onOpenSettings, recordToken, maintenance, headerSlot,
 }) => {
   const day = days[date] ?? emptyDay(date);
   const guess = guessOf(day);
@@ -50,6 +53,16 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
   // The ring around today's total shows how far through the week's budget you are.
   const weekStanding = standing(weekUsed, settings.weeklyLimit);
   const limitsSet = settings.weeklyLimit > 0 && settings.monthlyLimit > 0;
+
+  // Once the counts at the top scroll under the header, they move into it.
+  const glanceRef = React.useRef<HTMLDivElement>(null);
+  const [glanceHidden, setGlanceHidden] = React.useState(false);
+  React.useEffect(() => {
+    if (!glanceRef.current) return;
+    const observer = new IntersectionObserver(([entry]) => setGlanceHidden(!entry.isIntersecting), { rootMargin: "-80px 0px 0px 0px" });
+    observer.observe(glanceRef.current);
+    return () => observer.disconnect();
+  }, []);
 
   // Composer
   const [sign, setSign] = React.useState<1 | -1>(1);
@@ -106,8 +119,8 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
     tap();
     // A changed calorie figure becomes the saved one for next time.
     picks
-      .filter(p => savedFoods.find(f => f.name === p.name)?.calories !== p.calories)
-      .forEach(p => onRememberFood(p.name, p.calories));
+      .filter(p => savedFoods.find(f => f.name === p.name)?.calories !== Math.abs(p.calories))
+      .forEach(p => onRememberFood(p.name, Math.abs(p.calories)));
     notify(`Added ${added.length} item${added.length === 1 ? "" : "s"}`);
     return true;
   };
@@ -190,7 +203,15 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
   return (
     <div className="px-5 pb-8 space-y-5">
       {/* Day, week and month at a glance */}
-      <div className="grid grid-cols-[auto_1fr] gap-4 items-center anim-fade-up">
+      {glanceHidden && headerSlot && createPortal(
+        <div className="absolute inset-0 bg-bg grid grid-cols-3 items-center text-center anim-fade-up" aria-label="Calories so far">
+          <HeaderCount label={isToday ? "today" : pretty(date, "d MMM")} value={total} />
+          <HeaderCount label="week left" value={settings.weeklyLimit ? weekLeft : null} tone={STANDING_TEXT[weekStanding]} />
+          <HeaderCount label="month left" value={settings.monthlyLimit ? monthLeft : null} tone={STANDING_TEXT[standing(monthUsed, settings.monthlyLimit)]} />
+        </div>,
+        headerSlot,
+      )}
+      <div ref={glanceRef} className="grid grid-cols-[auto_1fr] gap-4 items-center anim-fade-up">
         <Ring size={176} stroke={6} progress={settings.weeklyLimit ? weekUsed / settings.weeklyLimit : 0} color={STANDING_COLOR[weekStanding]}>
           <div className="w-[150px] h-[150px] rounded-full bg-ink text-bg flex flex-col items-center justify-center">
             <span className="text-[40px] leading-none font-light tracking-tight">
@@ -247,7 +268,14 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
       </div>
 
       {/* Notes: voice, text and photos for the day. Shown on missed days too. */}
-      <NotesPanel date={date} recordToken={recordToken} notify={notify} />
+      <NotesPanel
+        date={date}
+        recordToken={recordToken}
+        notify={notify}
+        foods={usualFoods}
+        // A missed day holds one guessed total, so nothing can be added to it.
+        onAddFood={guess ? undefined : pick => addPicks([pick])}
+      />
 
       {!guess && (
         <>
@@ -442,6 +470,13 @@ const FoodScreen: React.FC<FoodScreenProps> = ({
 };
 
 const isTodayLabel = (date: string) => (date === todayIso() ? "today" : pretty(date, "d MMM"));
+
+const HeaderCount: React.FC<{ label: string; value: number | null; tone?: string }> = ({ label, value, tone = "" }) => (
+  <div>
+    <p className={`text-sm leading-tight tabular-nums ${tone}`}>{value === null ? "—" : <AnimatedNumber value={value} />}</p>
+    <p className="text-[9px] text-mute mt-0.5">{label}</p>
+  </div>
+);
 
 const LeftPill: React.FC<{ label: string; value: number; limit: number; used: number }> = ({ label, value, limit, used }) => {
   const s = standing(used, limit);
